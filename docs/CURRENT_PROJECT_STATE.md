@@ -58,7 +58,7 @@ Desktop browser ─────────────────┤
                                  │
      ┌───────────────┬───────────┴────────┬─────────────────────────┐
      LLM (Groq,      Results providers     Telegram Bot API          News sources
-     openai_compat)  (ESPN, EuroLeague,    (delivery off)            (RSS, Sport5 HTML,
+     openai_compat)  (ESPN, EuroLeague,    (delivery off)            (RSS, Sport5 sitemap,
                      Winner, Bamboo,                                  ONE JSON)
                      TheSportsDB)
 
@@ -127,11 +127,11 @@ Only flags that differ from, or matter beyond, the defaults in `backend/.env.exa
 | `israel_hayom_sport` | RSS + `/sport/` allowlist | on | 1,496 |
 | `ynet_sport` | RSS | on | 1,219 |
 | `one_sport` | public JSON (html_scrape adapter) | on (override, 2026-11-01, #258) | 1,180 |
-| `sport5_sport` | HTML scrape | on (override) | 333 |
+| `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 516 |
 | `eurohoops`, `sportando` | RSS, English | off | post-MVP, with translation |
 
-A failed RSS fetch is recorded as a failure (#365). Sport5 and ONE still log and swallow fetch
-errors, so their runs read "fetched 0, no errors" during an outage (#439). Contract, URL hints,
+A failed RSS fetch is recorded as a failure (#365), and so is a total Sport5 outage (#603). ONE
+still logs and swallows fetch errors, so its runs read "fetched 0, no errors" during an outage (#439). Contract, URL hints,
 probe history: [RSS_INGESTION.md](RSS_INGESTION.md).
 
 URL dedup has one exception (#579, 2026-11-18): when a source rewrites a live blog into the
@@ -314,7 +314,7 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
   backfill/lease coordination, #333 SMTP, #335 Google QA. Repository preparation is done and
   CI-rehearsed ([DEPLOYMENT.md](DEPLOYMENT.md)); nothing is provisioned.
 - **M10 Live Pilot:** #22 PWA install (awaits phone check), #251 Telegram, #252 pilot report,
-  #253 14-day owner acceptance, #364 clustering over-merges, #439 Sport5/ONE failure recording,
+  #253 14-day owner acceptance, #364 clustering over-merges, #439 ONE failure recording (Sport5 done in #603),
   #527 link results to stories.
 - **M11 Census #3:** #423 follow-ups, #426.
 - **Unmilestoned:** feed UX (#484, #550, #411), clustering misses (#508), admin load (#436),

@@ -42,9 +42,21 @@ _LIVE_PREFIX = re.compile(
 _LIVE_SUFFIX = re.compile(r"\(\s*" + _PERIOD + r"\s*\)\s*$")
 
 
+def has_live_marker(title: str | None) -> bool:
+    """The title carries a live marker in a house position, with or without a scoreline.
+
+    "מחצית: מכבי תל אביב מובילה 40:52 על ריאל מדריד" has no " - " fixture scoreline,
+    so it is not a ticker line for the feed rule, but it is still a snapshot of a
+    match in progress. Story clustering uses this to keep such snapshots out (#584).
+    """
+    if not title:
+        return False
+    return bool(_LIVE_PREFIX.search(title) or _LIVE_SUFFIX.search(title))
+
+
 def is_live_score_update(title: str | None) -> bool:
     if not title:
         return False
     if not _SCORELINE.search(title):
         return False
-    return bool(_LIVE_PREFIX.search(title) or _LIVE_SUFFIX.search(title))
+    return has_live_marker(title)

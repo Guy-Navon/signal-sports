@@ -235,13 +235,14 @@ def test_published_at_never_moves_backward(db):
 
 # ── Clustering follows the refreshed facts ───────────────────────────────────
 
-def test_refreshed_finals_leave_the_ticker_cluster_and_cluster_together(db):
+def test_tickers_stay_unclustered_and_refreshed_finals_cluster_together(db):
     with patch.dict(os.environ, {"CLUSTERING_ENABLED": "true"}):
         _seed_ticker(db, WALLA, TICKER, START)
         _seed_ticker(db, YNET, "רבע 1, 06:01: מכבי תל אביב - אולימפיאקוס 7:4",
                      START + timedelta(minutes=5))
-        ticker_cluster = {_row(db, URL[WALLA]).cluster_id, _row(db, URL[YNET]).cluster_id}
-        assert ticker_cluster != {None}, "precondition: the tickers form a cluster"
+        # Live snapshots never cluster (#584: before it, these two tickers did).
+        assert _row(db, URL[WALLA]).cluster_id is None
+        assert _row(db, URL[YNET]).cluster_id is None
 
         later = START + timedelta(hours=2)
         res = _ingest(db, {
@@ -253,12 +254,6 @@ def test_refreshed_finals_leave_the_ticker_cluster_and_cluster_together(db):
     walla, ynet = _row(db, URL[WALLA]), _row(db, URL[YNET])
     assert walla.cluster_id is not None
     assert walla.cluster_id == ynet.cluster_id
-    # The finals are one story; whatever cluster held the tickers no longer stands as is.
-    from app.db.orm_models import StoryClusterRow
-    with db() as s:
-        live_ids = {c.id for c in s.query(StoryClusterRow).all()}
-    stale = {c for c in ticker_cluster if c} - {walla.cluster_id}
-    assert not (stale & live_ids)
 
 
 # ── The feed shows the refreshed row ─────────────────────────────────────────

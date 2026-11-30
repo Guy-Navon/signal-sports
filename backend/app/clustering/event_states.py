@@ -16,9 +16,9 @@ transfer saga produced three articles —
 when it is STUCK. Strict same-state keeps them as three separate outcomes.
 """
 
-import re
 from datetime import datetime
 
+from app.classification.live_score import has_live_marker
 from app.clustering.config import (
     CLUSTERABLE_EVENT_STATES,
     NEVER_CLUSTERED_EVENT_STATES,
@@ -26,25 +26,28 @@ from app.clustering.config import (
 )
 
 
-# Live / in-play markers. A half-time snapshot and a full-time result are DIFFERENT
-# FACTS; chaining live updates is out of scope for v1 (docs/CLUSTERING.md §5.3).
-#
-# "חי" is matched only as a standalone word ("חי מהמונדיאל", "חי מרבע הגמר") — a bare
-# substring match would fire on ordinary words containing those letters.
-_INPLAY_WORD_RE = re.compile(r"(^|\s)חי(\s|$)")
-_INPLAY_SUBSTRINGS = ("מחצית", "שידור חי", "לייב")
-_INPLAY_EN = ("live",)
-
-
 def is_in_play(title: str, subtitle: str = "") -> bool:
-    """True when the article is a live/in-progress match snapshot."""
-    text = f"{title or ''} {subtitle or ''}"
-    lowered = text.lower()
-    if any(marker in text for marker in _INPLAY_SUBSTRINGS):
-        return True
-    if any(marker in lowered for marker in _INPLAY_EN):
-        return True
-    return bool(_INPLAY_WORD_RE.search(text))
+    """True when the article is a live/in-progress match snapshot.
+
+    A half-time snapshot and a full-time result are DIFFERENT FACTS; chaining live
+    updates is out of scope for v1 (docs/CLUSTERING.md §5.3).
+
+    Decided by the TITLE's live position only (#584), with the live markers of the
+    owner's live-ticker feed rule (classification/live_score.py): a period or "חי"
+    marker at the head of the title ("רבע 3, 06:23: קריית אתא - מכבי אשדוד 59:34",
+    "מחצית: מכבי מובילה 40:52 ...") or a parenthesised period at its tail ("שוויץ -
+    קולומביה 0:0 (מחצית)"). Every ticker line the feed hides carries one; clustering
+    also excludes the snapshots without a fixture scoreline.
+
+    The old rule matched "מחצית" / "שידור חי" / "לייב" / a standalone "חי" anywhere in
+    the title or subtitle. Finished reports recount the halves ("נפצע בסוף המחצית
+    הראשונה"), so on 2026-11-30 eight of the Deni Avdija injury reports were excluded
+    and the story showed as separate cards, while the real tickers ("רבע 1, 06:16: ...")
+    slipped through and clustered with each other. ``subtitle`` is accepted for the
+    callers' convenience and deliberately ignored.
+    """
+    del subtitle
+    return has_live_marker(title)
 
 
 def is_clusterable_state(event_type: str) -> bool:

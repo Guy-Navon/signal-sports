@@ -347,9 +347,24 @@ is nevertheless a different event).
 
 ### 5.3 Live / in-play exclusion
 
-Articles that are live match snapshots (`מחצית`, `חי`, an in-progress score shape) are **excluded
-from candidacy entirely**. A half-time state and a full-time result are different facts, and
-chaining live updates is out of scope for v1.
+Articles that are live match snapshots are **excluded from candidacy entirely**. A half-time state
+and a full-time result are different facts, and chaining live updates is out of scope for v1.
+
+A snapshot is recognised by its **title's live position only**
+(`event_states.is_in_play` → `classification/live_score.has_live_marker`, the markers of the owner's
+live-ticker feed rule): a period or `חי` marker heading the title (`רבע 3, 06:23: …`,
+`מחצית: מכבי מובילה 40:52 …`, `חי מהמונדיאל: …`) or a parenthesised period at its end
+(`… 0:0 (מחצית)`).
+
+> **#584 correction (rule_version 6).** The rule used to match `מחצית`, `שידור חי`, `לייב` or a
+> standalone `חי` anywhere in the title **or subtitle**. Finished reports recount the halves
+> ("נפצע בסוף המחצית הראשונה"), so on 2026-11-30 eight Deni Avdija injury reports were excluded and
+> the story showed as separate cards; since 2026-09-01, 146 exclusions came from the subtitle alone
+> (a hand-read sample of 40 held no live snapshot). Meanwhile the real tickers (`רבע 1, 06:16: …`, `דקה 5: …`) carried
+> none of those words and clustered with each other. Measured on 3-day windows from 2026-10-01 to
+> 2026-11-30: the 16 clusters the change dissolves were made only of live tickers; the 9 it adds or
+> rebuilds (among them the five-source Avdija injury, replacing a cluster that held one report and
+> two side pieces) were reviewed by hand as true duplicates (zero false merges).
 
 ---
 

@@ -85,7 +85,7 @@ against the current code: the codebase moves faster than this file.
 Everything a source returns is untrusted: RSS XML, Sport5 HTML, ONE JSON, titles, subtitles, URLs
 and dates.
 - On a failed fetch the RSS adapter raises `SourceFetchError` with a short reason and no exception
-  text (#365), and `_run_source` catches it per source; Sport5 raises on a total outage (#603); ONE still logs and returns `[]`.
+  text (#365), and `_run_source` catches it per source; Sport5 raises when no configured sitemap is readable (#603); ONE still logs and returns `[]`.
   Every fetch needs a timeout (`_FETCH_TIMEOUT_SECONDS`), and anything an adapter raises must stay
   inside that per-source catch. A crash or hang is a denial of service against the whole cycle.
 - Text reaches the UI as text: React escapes by default, so look for any `dangerouslySetInnerHTML`

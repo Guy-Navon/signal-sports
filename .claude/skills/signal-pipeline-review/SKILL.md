@@ -95,7 +95,7 @@ For each concern: the invariant that holds today, where it lives, and what to lo
 
 ### Partial failures, unavailable sources, malformed input, timeouts
 - **Holds today:** the RSS adapter raises on a failed fetch, which `_run_source` records as one
-  `failed` plus an error (#365); Sport5 raises only on a total outage (#603); ONE still returns `[]` and logs; each item is wrapped in
+  `failed` plus an error (#365); Sport5 raises when no configured sitemap is readable (#603); ONE still returns `[]` and logs; each item is wrapped in
   try/except and counted in `failed`; sources are isolated from each other; anchor and clustering
   stages fail safe (rollback, articles survive unclustered); post-ingestion stages degrade the
   cycle. A cycle is `failed` only when nothing was fetched or inserted and errors exist.

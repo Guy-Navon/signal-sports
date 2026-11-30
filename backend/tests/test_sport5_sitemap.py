@@ -7,8 +7,8 @@ most cards carry no timestamp (64% of stored Sport5 rows used the ingest-time
 fallback). The site's robots.txt declares Google News sitemaps that list every
 article from the last two days with an exact publication time. The adapter now
 reads them as the article list and uses the category pages only to fill in a
-card subtitle by URL; the cards become the whole list again only when no
-sitemap gives anything.
+card subtitle by URL. With no readable sitemap the run is a recorded failure,
+not a fallback to the mostly undated cards.
 
 All tests are fixture-driven: httpx.get is patched, no test touches the live site.
 """
@@ -244,25 +244,36 @@ class TestSitemapFetch:
         assert story.summary is None
 
 
-# ── Fallback and failure ──────────────────────────────────────────────────────
+# ── Failure ───────────────────────────────────────────────────────────────────
+# With sitemaps configured there is no fallback to the card list: the home page
+# yields ~60 undated cards that would enter stamped "now" behind a run that looks
+# healthy. A dead sitemap is a recorded failure; the two-day window refills it.
 
-class TestFallbackAndFailure:
-    def test_cards_become_the_list_when_no_sitemap_answers(self):
-        items = _fetch({SITEMAP_URL: _http_error(503), NBA_SITEMAP_URL: httpx.ConnectError("x"),
-                        HOME_URL: CARDS_HTML})
-        urls = {i.url for i in items}
-        assert INJURY_URL in urls
-        assert "https://www.sport5.co.il/articles.aspx?FolderID=403&docID=560001" in urls
+class TestFailure:
+    def test_dead_sitemaps_are_a_failure_even_when_cards_answer(self):
+        with pytest.raises(SourceFetchError) as raised:
+            _fetch({SITEMAP_URL: _http_error(404), NBA_SITEMAP_URL: httpx.ConnectError("x"),
+                    HOME_URL: CARDS_HTML})
+        assert str(raised.value) == "http_404"
 
-    def test_cards_become_the_list_when_sitemaps_are_not_sitemaps(self):
-        items = _fetch({SITEMAP_URL: "<html>maintenance</html>",
-                        NBA_SITEMAP_URL: "<html>maintenance</html>", HOME_URL: CARDS_HTML})
-        assert INJURY_URL in {i.url for i in items}
+    def test_sitemaps_that_are_not_sitemaps_are_a_failure(self):
+        with pytest.raises(SourceFetchError) as raised:
+            _fetch({SITEMAP_URL: "<html>maintenance</html>",
+                    NBA_SITEMAP_URL: "<html>maintenance</html>", HOME_URL: CARDS_HTML})
+        assert str(raised.value) == "unparseable_sitemap"
 
-    def test_cards_become_the_list_when_sitemaps_are_empty(self):
+    def test_empty_sitemaps_do_not_bring_back_the_cards(self):
         empty = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>'
-        items = _fetch({SITEMAP_URL: empty, NBA_SITEMAP_URL: empty, HOME_URL: CARDS_HTML})
-        assert INJURY_URL in {i.url for i in items}
+        assert _fetch({SITEMAP_URL: empty, NBA_SITEMAP_URL: empty, HOME_URL: CARDS_HTML}) == []
+
+    def test_non_article_sitemap_entries_are_skipped(self):
+        foreign = """<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+          <url><loc>https://www.sport5.co.il/liga.aspx?FolderID=273</loc>
+            <news:news><news:title><![CDATA[עמוד קטגוריה ולא כתבה]]></news:title></news:news></url>
+          <url><loc>https://evil.example/articles.aspx?FolderID=1&amp;docID=2</loc>
+            <news:news><news:title><![CDATA[כתבה מאתר אחר לגמרי]]></news:title></news:news></url>
+        </urlset>"""
+        assert parse_news_sitemap(foreign) == []
 
     def test_total_failure_raises_a_short_reason(self):
         with pytest.raises(SourceFetchError) as raised:

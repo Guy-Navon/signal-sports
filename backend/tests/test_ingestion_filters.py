@@ -265,6 +265,15 @@ _SPORT5_MIXED_HTML = """
 </body></html>
 """
 
+_SPORT5_MIXED_SITEMAP = """<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  <url><loc>https://www.sport5.co.il/articles.aspx?FolderID=274&amp;docID=999001</loc>
+    <news:news><news:publication_date>2026-11-29T20:00:00+02:00</news:publication_date>
+    <news:title><![CDATA[מכבי תל אביב ניצחה את הפועל ירושלים אתמול]]></news:title></news:news></url>
+  <url><loc>https://www.sport5.co.il/articles.aspx?FolderID=413&amp;docID=50633</loc>
+    <news:news><news:publication_date>2026-11-29T20:00:00+02:00</news:publication_date>
+    <news:title><![CDATA[תנאי השימוש ומדיניות פרטיות אתר ספורט 5]]></news:title></news:news></url>
+</urlset>"""
+
 
 class TestSport5RunAccounting:
     """End-to-end (issue #97): the scraper yields BOTH the editorial and the
@@ -274,10 +283,16 @@ class TestSport5RunAccounting:
 
     def _run(self, admin_client):
         from unittest.mock import MagicMock
-        resp = MagicMock()
-        resp.text = _SPORT5_MIXED_HTML
-        resp.raise_for_status = lambda: None
-        with patch("app.ingestion.adapters.sport5_adapter.httpx.get", return_value=resp):
+
+        def get(url, **kwargs):
+            resp = MagicMock()
+            # Since #603 the article list comes from the news sitemaps, which list
+            # folder-413 pages too; the cards only add subtitles.
+            resp.text = _SPORT5_MIXED_SITEMAP if "/sitemap/" in url else _SPORT5_MIXED_HTML
+            resp.raise_for_status = lambda: None
+            return resp
+
+        with patch("app.ingestion.adapters.sport5_adapter.httpx.get", side_effect=get):
             r = admin_client.post("/api/ingest/run?source_id=sport5_sport")
         return r.json()["sources"][0]
 

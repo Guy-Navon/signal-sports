@@ -108,9 +108,10 @@ preserved but disabled ([TITLE_TRANSLATION.md](TITLE_TRANSLATION.md)).
   and the basketball hub (`world.aspx?FolderID=4467`) and attaches a card's subtitle by URL. On
   2026-11-30 the cards covered 19 of the 20 newest sitemap entries; older entries on a first run
   arrive without one. A card that is in no sitemap is dropped, because most cards carry no
-  timestamp and an undated evergreen card would enter stamped "now". If no sitemap gives an entry,
-  the cards become the list again (card anchors by URL shape, `articles.aspx` + `docID=`; card
-  subtitles and `DD.MM.YY - HH:MM` timestamps parsed, Israel time converted to UTC).
+  timestamp and an undated evergreen card would enter stamped "now". There is no fallback to the
+  card list while sitemaps are configured (see §4). Cards are found by URL shape (`articles.aspx`
+  + `docID=`), and sitemap entries must canonicalise to that shape too; card subtitles and
+  `DD.MM.YY - HH:MM` timestamps are parsed, with Israel time converted to UTC.
   - **Why it changed:** until #603 the adapter scraped only Israeli basketball (`FolderID=273`)
     and EuroLeague (`404`, #580). The Deni Avdija injury stories of 2026-11-30 were listed only
     on the NBA pages and never arrived, and 328 of 516 stored Sport5 rows (64%) carried the
@@ -118,8 +119,8 @@ preserved but disabled ([TITLE_TRANSLATION.md](TITLE_TRANSLATION.md)).
     articles, of which 6 were already stored.
   - The footer legal folder is blocked with `blocked_url_patterns=("folderid=413&",)` (#97). That
     folder now also carries a few general-interest articles (2 of 143 on 2026-11-30); they stay
-    blocked. A site redesign or a dead sitemap degrades to the cards, and a total outage is a
-    recorded failure (§4); it never crashes a run.
+    blocked. A dead or unreadable sitemap is a recorded failure (§4), a card-page redesign only
+    costs subtitles, and neither crashes a run.
 - **ONE.** It has no news RSS: the probes return 404, and `sites.one.co.il/rss/video/itunes` is
   podcast media. The adapter reads the public JSON article lists that the ONE homepage calls,
   using `Title.Main` → title, `Title.Secondary` → subtitle, `URL.PC` → URL, and `Date` (Israel
@@ -327,12 +328,14 @@ The Sources page (ops console, backend mode) drives all of these.
   that answers an error status with a valid feed body reads as that feed: entries ingest, and a
   valid empty feed reads as empty. A valid empty feed served with a non-XML content type is `bozo`,
   so it reads as a failure.
-- **Sport5 raises `SourceFetchError`** (#603, the Sport5 half of #439) only when nothing usable
-  answered: every sitemap failed or was unreadable, and no card page could be fetched. The reason
-  is the first endpoint's (`http_503`, `ConnectError`, `unparseable_sitemap`). A partial failure
-  stays a success and costs only its part: a failed sitemap loses its entries, a failed card page
-  loses subtitles, and with no sitemap entry at all the cards become the list. Sitemaps and pages
-  that answer with nothing listed are a healthy empty result.
+- **Sport5 raises `SourceFetchError`** (#603, the Sport5 half of #439) when no sitemap answers
+  with a readable `urlset`, even if the card pages answer. The reason is the first failing
+  endpoint's (`http_404`, `ConnectError`, `unparseable_sitemap`). Falling back to the cards was
+  rejected in review: the home page yields about 60 undated cards that would enter stamped "now"
+  behind a run that looks healthy, while the sitemaps' two-day window refills a short outage. A
+  partial failure stays a success and costs only its part: one failed sitemap loses its entries,
+  a failed card page loses subtitles. Readable sitemaps with no entries are a healthy empty
+  result. A config without sitemaps keeps the card list and raises only when no page answers.
 - **ONE still logs and skips** a failed endpoint and returns what the others gave, `[]` in the
   worst case, so a total ONE outage still records `fetched 0, failed 0` (#439).
 

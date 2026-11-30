@@ -13,12 +13,15 @@ them as the article list:
 - ``category_urls`` are scraped only to attach a card subtitle by URL (the
   sitemap has none). A card that is in no sitemap is dropped: most cards carry
   no timestamp, and an undated evergreen card would enter stamped "now".
-- If no sitemap gives an entry, the cards become the list again (the pre-#603
-  behavior, card timestamps where present).
-- Failures: one endpoint failing costs only its own part. When every endpoint
-  fails, fetch() raises ``SourceFetchError`` with a short reason (#439), so an
-  outage is recorded as a failure, not as a quiet day. A healthy source with
-  nothing listed returns [].
+- Failures (#439): when sitemaps are configured and none answers with a
+  readable urlset, fetch() raises ``SourceFetchError`` with a short reason, even
+  if the card pages answer. Falling back to the cards would bring back dozens of
+  undated cards stamped "now" behind a run that looks healthy; the sitemaps
+  cover two days, so a short outage loses nothing once they answer again. One
+  sitemap failing costs only its entries, a card page failing costs only
+  subtitles, and readable but empty sitemaps are a healthy empty result.
+- A config without sitemaps keeps the card list (the pre-#603 scraper, card
+  timestamps where present); it raises only when no page answers.
 
 Static fetches only — httpx GET + BeautifulSoup / ElementTree. No browser
 automation, no article-body scraping. Card anchors are identified by URL shape
@@ -99,6 +102,9 @@ _USER_AGENT = "SignalSports/0.1 (+https://github.com/signal-sports; ingestion pi
 _SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 _NEWS_NS = "{http://www.google.com/schemas/sitemap-news/0.9}"
 _CANONICAL_HOST = "www.sport5.co.il"
+_CANONICAL_ARTICLE_RE = re.compile(
+    r"^https://www\.sport5\.co\.il/articles\.aspx\?FolderID=\d+&docID=\d+$"
+)
 
 
 @dataclass(frozen=True)
@@ -156,7 +162,8 @@ def parse_news_sitemap(xml_text: str) -> list[SitemapEntry]:
     Raises ValueError when the text is not a sitemap urlset (an HTML error page,
     a truncated body) or declares a DTD: a news sitemap never needs one, and
     refusing it rules out entity-expansion bombs. A valid urlset with no
-    entries is []. Entries without a title are skipped; an entry without a
+    entries is []. Entries that are not a Sport5 articles.aspx page (after
+    canonical_article_url) or have no title are skipped; an entry without a
     usable date keeps published_at None (ingest-time fallback downstream).
     """
     upper = xml_text.upper()
@@ -175,11 +182,14 @@ def parse_news_sitemap(xml_text: str) -> list[SitemapEntry]:
         news = node.find(f"{_NEWS_NS}news")
         if not loc or news is None:
             continue
+        url = canonical_article_url(loc)
+        if not _CANONICAL_ARTICLE_RE.match(url):
+            continue  # not a Sport5 article page (same rule as the card anchors)
         title = _clean_title(news.findtext(f"{_NEWS_NS}title"))
         if not title:
             continue
         entries.append(SitemapEntry(
-            url=canonical_article_url(loc),
+            url=url,
             title=title,
             published_at=_parse_sitemap_date(news.findtext(f"{_NEWS_NS}publication_date")),
         ))
@@ -214,10 +224,12 @@ class Sport5ScrapeAdapter(SourceAdapter):
 
     def fetch(self) -> list[RawSourceItem]:
         reasons: list[str] = []
-        entries, sitemaps_read = self._fetch_sitemaps(reasons)
-        cards, pages_read = self._fetch_cards(reasons)
-
-        if entries:
+        if self.sitemap_urls:
+            entries, sitemaps_read = self._fetch_sitemaps(reasons)
+            if sitemaps_read == 0:
+                # No readable sitemap: a dead source, not a quiet day (#439).
+                raise SourceFetchError(reasons[0])
+            cards, _ = self._fetch_cards(reasons)
             subtitles = {card.url: card.summary for card in cards if card.summary}
             items = [
                 RawSourceItem(
@@ -235,13 +247,9 @@ class Sport5ScrapeAdapter(SourceAdapter):
             )
             return items
 
-        if self.sitemap_urls:
-            logger.warning(
-                "Sport5 sitemaps gave no entries for %s; falling back to category cards",
-                self.source_id,
-            )
-        if sitemaps_read == 0 and pages_read == 0 and reasons:
-            # Nothing usable answered: a dead source, not a quiet day (#439).
+        # No sitemaps configured: the cards are the list (pre-#603 scraper).
+        cards, pages_read = self._fetch_cards(reasons)
+        if pages_read == 0 and reasons:
             raise SourceFetchError(reasons[0])
         logger.info("Fetched %d items from %s (scrape)", len(cards), self.source_id)
         return cards

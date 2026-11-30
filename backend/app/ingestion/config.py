@@ -32,6 +32,10 @@ class RSSSourceConfig:
     # html_scrape only: category pages to fetch and parse for article cards.
     # For RSS sources this stays empty; feed_url is used instead.
     category_urls: tuple[str, ...] = ()
+    # html_scrape (Sport5) only: Google News sitemaps that list the articles with
+    # their publication time (#603). When set, they are the article list and the
+    # category pages only add card subtitles; see sport5_adapter.py.
+    sitemap_urls: tuple[str, ...] = ()
     # Marks experimental scraping pilots in the API/UI (badge + docs).
     is_pilot: bool = False
 
@@ -144,15 +148,20 @@ RSS_SOURCES: list[RSSSourceConfig] = [
     # can change without notice) and the ingestion scheduler would hit it every
     # interval. Run manually with POST /api/ingest/run?source_id=sport5_sport,
     # or set enabled=True here to include it in scheduled/all-source runs.
-    # Scope: basketball category pages (verified server-rendered static HTML;
-    # article anchors /articles.aspx?FolderID=<article folder>&docID=...). The
-    # adapter dedups a story listed on more than one page.
-    # - 273: Israeli basketball (articles in folder 274)
-    # - 404: EuroLeague (articles in folder 405). Added for #580: the Maccabi Tel
-    #   Aviv vs Olympiacos story of 2026-11-17 was listed only here. Verified
-    #   2026-11-18 by a read-only GET: 10 editorial items plus the folder-413
-    #   Terms-of-Use footer link, which blocked_url_patterns below already drops.
-    # EuroCup (1419) and Israelis-in-NBA (5991) are not verified yet (#580).
+    # Scope (#603): the whole site, through the Google News sitemaps its
+    # robots.txt declares. Until 2026-11-30 the adapter scraped two basketball
+    # pages only (273 Israeli basketball, 404 EuroLeague), so NBA stories such as
+    # the Deni Avdija injury of that night never arrived, and most cards had no
+    # timestamp (64% of stored rows used the ingest-time fallback).
+    # - sitemap/articles: every article of the last ~2 days (~70 a day), exact
+    #   publication time and title. Verified 2026-11-30 by a read-only GET: 143
+    #   entries, all articles.aspx?FolderID=…&docID=… on www.sport5.co.il.
+    # - sitemap/nba: the NBA stories (~12 a day), listed on nba.sport5.co.il; the
+    #   adapter rewrites them to the www. identity stored rows use.
+    # The games and video sitemaps are left out (live game pages and clips).
+    # Category pages only add card subtitles (the sitemap has none). The home page
+    # and the basketball hub (4467: Israeli basketball, EuroLeague, NBA) gave a
+    # subtitle to 19 of the 20 newest sitemap entries on 2026-11-30.
     RSSSourceConfig(
         source_id="sport5_sport",
         display_name="ערוץ הספורט",
@@ -161,9 +170,13 @@ RSS_SOURCES: list[RSSSourceConfig] = [
         enabled=False,  # pilot: enable manually after validating scrape quality
         allowed_languages=("he",),
         source_type="html_scrape",
+        sitemap_urls=(
+            "https://www.sport5.co.il/sitemap/articles/news-sitemap.xml",
+            "https://www.sport5.co.il/sitemap/nba/news-sitemap.xml",
+        ),
         category_urls=(
-            "https://www.sport5.co.il/liga.aspx?FolderID=273",  # Israeli basketball
-            "https://www.sport5.co.il/liga.aspx?FolderID=404",  # EuroLeague (#580)
+            "https://www.sport5.co.il/",                         # home page
+            "https://www.sport5.co.il/world.aspx?FolderID=4467",  # basketball hub
         ),
         # FolderID=413 is Sport5's non-editorial "כללי" (General) folder — Terms of
         # Use / Privacy Policy and other legal/utility pages. Those footer links use

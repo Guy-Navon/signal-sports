@@ -101,7 +101,7 @@ def diagnose_endpoint(url: str, timeout: float = 10.0) -> EndpointCheck:
 
 
 class _Capture(logging.Handler):
-    """Collects the adapters' error log lines: Sport5 and ONE log failures and return []."""
+    """Collects the adapters' error log lines: ONE (and Sport5 on a partial failure) logs and carries on."""
 
     def __init__(self) -> None:
         super().__init__(level=logging.WARNING)
@@ -115,7 +115,8 @@ def probe_source(cfg: RSSSourceConfig, *, min_items: int, max_age_hours: float,
                  now: Optional[datetime] = None, diagnose: bool = True) -> SourceReport:
     now = now or datetime.now(tz=timezone.utc)
     report = SourceReport(cfg.source_id, cfg.display_name, cfg.source_type, cfg.enabled)
-    endpoints = list(cfg.category_urls) if cfg.source_type == "html_scrape" else [cfg.feed_url]
+    endpoints = ([*cfg.sitemap_urls, *cfg.category_urls] if cfg.source_type == "html_scrape"
+                 else [cfg.feed_url])
     if diagnose:
         report.endpoints = [diagnose_endpoint(url) for url in endpoints]
 

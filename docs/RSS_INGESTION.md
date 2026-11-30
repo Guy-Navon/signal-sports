@@ -27,7 +27,7 @@ and source health.
 | `walla_sport` | וואלה ספורט | rss | enabled | enabled | `https://rss.walla.co.il/feed/7` |
 | `israel_hayom_sport` | ישראל היום ספורט | rss + `/sport/` allowlist | enabled | enabled | `https://www.israelhayom.co.il/rss.xml` |
 | `ynet_sport` | ynet ספורט | rss | enabled | enabled | `https://www.ynet.co.il/Integration/StoryRss3.xml` |
-| `sport5_sport` | ערוץ הספורט | html_scrape (pilot) | **disabled** | **enabled by override** | `https://www.sport5.co.il/liga.aspx?FolderID=273` (Israeli basketball), `…?FolderID=404` (EuroLeague, #580) |
+| `sport5_sport` | ערוץ הספורט | html_scrape (pilot): news sitemaps + card subtitles | **disabled** | **enabled by override** | sitemaps `https://www.sport5.co.il/sitemap/{articles,nba}/news-sitemap.xml` (#603); cards from the home page and `world.aspx?FolderID=4467` (basketball hub) |
 | `one_sport` | ONE ספורט | html_scrape (public JSON) | enabled | **enabled by override (2026-11-01)** | `https://api.one.co.il/JSON/v6/Articles/Category/{1,2,3,5,7,155}` |
 | `eurohoops` | Eurohoops | rss (English) | disabled | disabled | `https://www.eurohoops.net/feed/` |
 | `sportando` | Sportando | rss (English/Italian) | disabled | disabled (override) | `https://sportando.basketball/feed/` |
@@ -97,15 +97,29 @@ preserved but disabled ([TITLE_TRANSLATION.md](TITLE_TRANSLATION.md)).
 - **Ynet Sport.** Official RSS 2.0, about 30 items per fetch. `description` holds a thumbnail
   block plus a teaser, and the subtitle cleaner keeps the teaser. The non-standard `tags`
   element is not stored.
-- **Sport5.** It has no public RSS. The adapter scrapes two basketball category pages, Israeli
-  basketball (`FolderID=273`) and EuroLeague (`FolderID=404`, added for #580 after a
-  EuroLeague-only story was missed on 2026-11-17). Each is a static server-rendered page of about
-  8–12 cards; a story listed on both pages is fetched once. EuroCup (`1419`) and Israelis in the
-  NBA (`5991`) are not verified yet. Article anchors are selected by URL shape
-  (`articles.aspx` + `docID=`), not CSS class. Card subtitles and `DD.MM.YY - HH:MM`
-  timestamps are parsed, with Israel time converted to UTC. The footer legal folder is blocked
-  with `blocked_url_patterns=("folderid=413&",)` (#97). A site redesign degrades the source to 0
-  items, which source health shows; it never crashes a run.
+- **Sport5.** It has no public RSS, but its `robots.txt` declares Google News sitemaps, and
+  since #603 (2026-11-30) they are the article list: `sitemap/articles` (the whole site, about 70
+  articles a day over a rolling two days) and `sitemap/nba` (about 12 a day). Each entry has an
+  exact publication time, a title, keywords and an image; the adapter keeps the URL, the title and
+  the time. The NBA sitemap lists stories on `nba.sport5.co.il`; every Sport5 article URL is
+  rewritten to `https://www.sport5.co.il/articles.aspx?FolderID=F&docID=D`, the identity all
+  stored rows use, so a story in both sitemaps and on a card is one item. The `games` and `video`
+  sitemaps are not read. The sitemap has no subtitle, so the adapter also scrapes the home page
+  and the basketball hub (`world.aspx?FolderID=4467`) and attaches a card's subtitle by URL. On
+  2026-11-30 the cards covered 19 of the 20 newest sitemap entries; older entries on a first run
+  arrive without one. A card that is in no sitemap is dropped, because most cards carry no
+  timestamp and an undated evergreen card would enter stamped "now". If no sitemap gives an entry,
+  the cards become the list again (card anchors by URL shape, `articles.aspx` + `docID=`; card
+  subtitles and `DD.MM.YY - HH:MM` timestamps parsed, Israel time converted to UTC).
+  - **Why it changed:** until #603 the adapter scraped only Israeli basketball (`FolderID=273`)
+    and EuroLeague (`404`, #580). The Deni Avdija injury stories of 2026-11-30 were listed only
+    on the NBA pages and never arrived, and 328 of 516 stored Sport5 rows (64%) carried the
+    ingest-time fallback because their card had no timestamp. The first sitemap fetch listed 166
+    articles, of which 6 were already stored.
+  - The footer legal folder is blocked with `blocked_url_patterns=("folderid=413&",)` (#97). That
+    folder now also carries a few general-interest articles (2 of 143 on 2026-11-30); they stay
+    blocked. A site redesign or a dead sitemap degrades to the cards, and a total outage is a
+    recorded failure (§4); it never crashes a run.
 - **ONE.** It has no news RSS: the probes return 404, and `sites.one.co.il/rss/video/itunes` is
   podcast media. The adapter reads the public JSON article lists that the ONE homepage calls,
   using `Title.Main` → title, `Title.Secondary` → subtitle, `URL.PC` → URL, and `Date` (Israel
@@ -139,7 +153,7 @@ and in `backend/scripts/probe_hebrew_rss.py`.
 | Israel Hayom | `/rss.xml`, `/rss/sport.xml`, `/sport/rss.xml`, `/sport/?feed=rss2`, `/sport/feed/` | only `/rss.xml` is valid. **Accepted with a URL allowlist** |
 | Ynet | `AjaxRSSFeed.aspx?type=1025/1026/1027`, `/sport/rss`, `/sport/feed` | all 404. The official `Integration/StoryRss3.xml` was found later. **Accepted** |
 | ONE | `/rss`, `/feed/`, `/sport/rss`, `/rss.xml`, homepage `<link>` scan | no news RSS. **Accepted via the public JSON API** |
-| Sport5 | RSS endpoint variants | no public feed. **Scraping pilot** |
+| Sport5 | RSS endpoint variants | no public feed. **Scraping pilot**, then the Google News sitemaps from `robots.txt` (#603) |
 | Maariv | sport-category RSS variants | returns general news. Rejected |
 | X/Twitter | — | rate-limited, needs auth, short-form. Deferred |
 
@@ -291,7 +305,7 @@ The Sources page (ops console, backend mode) drives all of these.
 | `adapters/base.py` | `RawSourceItem(source_id, url, title, published_at, summary)`, the `SourceAdapter.fetch()` interface and `SourceFetchError` |
 | `adapters/factory.py` | `build_adapter(cfg)` maps `source_type` (and, for `html_scrape`, the source id) to an adapter. Everything after `fetch()` is identical for every source type |
 | `adapters/rss_adapter.py` | feedparser. Skips entries without a link or title; uses `published_parsed`/`updated_parsed` |
-| `adapters/sport5_adapter.py` | httpx + BeautifulSoup (`html.parser`). The fixture-only tests use `tests/fixtures/sport5_category.html` |
+| `adapters/sport5_adapter.py` | httpx + ElementTree for the news sitemaps (a DTD is refused) + BeautifulSoup (`html.parser`) for the cards. The fixture-only tests use `tests/fixtures/sport5_news_sitemap.xml` and `tests/fixtures/sport5_category.html` |
 | `adapters/one_adapter.py` | the ONE public JSON lists. Malformed items are tolerated one by one |
 
 **Failures differ by adapter.** Whatever an adapter raises is caught per source in `_run_source()`
@@ -313,8 +327,14 @@ The Sources page (ops console, backend mode) drives all of these.
   that answers an error status with a valid feed body reads as that feed: entries ingest, and a
   valid empty feed reads as empty. A valid empty feed served with a non-XML content type is `bozo`,
   so it reads as a failure.
-- **Sport5 and ONE still log and skip** a failed page or endpoint and return what the others gave,
-  `[]` in the worst case. A total Sport5 or ONE outage therefore still records `fetched 0, failed 0`.
+- **Sport5 raises `SourceFetchError`** (#603, the Sport5 half of #439) only when nothing usable
+  answered: every sitemap failed or was unreadable, and no card page could be fetched. The reason
+  is the first endpoint's (`http_503`, `ConnectError`, `unparseable_sitemap`). A partial failure
+  stays a success and costs only its part: a failed sitemap loses its entries, a failed card page
+  loses subtitles, and with no sitemap entry at all the cards become the list. Sitemaps and pages
+  that answer with nothing listed are a healthy empty result.
+- **ONE still logs and skips** a failed endpoint and returns what the others gave, `[]` in the
+  worst case, so a total ONE outage still records `fetched 0, failed 0` (#439).
 
 ## 5. Adding or changing a source
 

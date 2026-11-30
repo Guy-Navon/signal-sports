@@ -24,6 +24,7 @@ def build_adapter(cfg: RSSSourceConfig) -> SourceAdapter:
             source_id=cfg.source_id,
             category_urls=cfg.category_urls,
             base_url=cfg.feed_url,
+            sitemap_urls=cfg.sitemap_urls,
         )
     return RSSSourceAdapter(
         source_id=cfg.source_id,

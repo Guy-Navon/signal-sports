@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed copy of https://www.sport5.co.il/sitemap/articles/news-sitemap.xml
+     (2026-11-30): three real entries plus one with an HTML entity in the title,
+     one without a publication date and one without a title. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://www.sport5.co.il/articles.aspx?FolderID=411&amp;docID=569526</loc>
+    <xhtml:link rel="alternate" href="https://m.sport5.co.il/articles.aspx?FolderID=411&amp;docID=569526" />
+    <lastmod>2026-11-30T00:15:50+02:00</lastmod>
+    <news:news>
+      <news:publication><news:name>ערוץ הספורט</news:name><news:language>he</news:language></news:publication>
+      <news:publication_date>2026-11-30T00:15:50+02:00</news:publication_date>
+      <news:title><![CDATA[בפעם הרביעית ברצף: איטליה זכתה בדייויס]]></news:title>
+      <news:keywords><![CDATA[איטליה,גביע דייויס,ספרד]]></news:keywords>
+    </news:news>
+    <image:image><image:loc>https://www.sport5.co.il/Sip_Storage/FILES/1/size475x318/1.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://www.sport5.co.il/articles.aspx?FolderID=64&amp;docID=569518</loc>
+    <lastmod>2026-11-29T22:09:25+02:00</lastmod>
+    <news:news>
+      <news:publication><news:name>ערוץ הספורט</news:name><news:language>he</news:language></news:publication>
+      <news:publication_date>2026-11-29T22:09:25+02:00</news:publication_date>
+      <news:title><![CDATA["מחדל אבטחתי, בנס לא נרשמו פגיעות בגוף"]]></news:title>
+      <news:keywords><![CDATA[הפועל ירושלים,ליגת העל ווינר]]></news:keywords>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.sport5.co.il/articles.aspx?FolderID=405&amp;docID=569507</loc>
+    <lastmod>2026-07-01T19:40:21+03:00</lastmod>
+    <news:news>
+      <news:publication><news:name>ערוץ הספורט</news:name><news:language>he</news:language></news:publication>
+      <news:publication_date>2026-07-01T19:40:21+03:00</news:publication_date>
+      <news:title><![CDATA[26 נק&#39; לאבדיה   בניצחון על גולדן סטייט]]></news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.sport5.co.il/articles.aspx?FolderID=274&amp;docID=569470</loc>
+    <news:news>
+      <news:publication><news:name>ערוץ הספורט</news:name><news:language>he</news:language></news:publication>
+      <news:title><![CDATA[המפגש של אנשי מכבי ת"א בבית הנשיא]]></news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.sport5.co.il/articles.aspx?FolderID=274&amp;docID=569471</loc>
+    <news:news>
+      <news:publication><news:name>ערוץ הספורט</news:name><news:language>he</news:language></news:publication>
+      <news:publication_date>2026-11-29T13:12:07+02:00</news:publication_date>
+    </news:news>
+  </url>
+</urlset>

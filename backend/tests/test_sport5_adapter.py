@@ -10,7 +10,7 @@ Coverage:
 - Relative → absolute URL normalization
 - In-fetch dedup (image anchor + title anchor to the same article)
 - Missing/short titles skipped
-- Network failure → [] (never raises)
+- Total network failure → SourceFetchError with a short reason (#439, #603)
 - End-to-end: POST /api/ingest/run?source_id=sport5_sport inserts items,
   persists a run record, and skips duplicates on a second run
 - Source hint: folderid=274 → basketball
@@ -21,8 +21,10 @@ import pathlib
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 
 from app.classification.source_hints import extract_source_sport_hint
+from app.ingestion.adapters.base import SourceFetchError
 from app.ingestion.adapters.factory import build_adapter
 from app.ingestion.adapters.rss_adapter import RSSSourceAdapter
 from app.ingestion.adapters.sport5_adapter import Sport5ScrapeAdapter
@@ -173,21 +175,22 @@ class TestSubtitleExtraction:
 # ── Failure handling ──────────────────────────────────────────────────────────
 
 class TestFailureHandling:
-    def test_connect_error_returns_empty(self):
-        with patch(HTTPX_GET, side_effect=httpx.ConnectError("refused")):
-            assert make_adapter().fetch() == []
+    # A total outage is a failure in the run record, not a quiet day (#439, #603).
+    def test_connect_error_raises_short_reason(self):
+        with patch(HTTPX_GET, side_effect=httpx.ConnectError("refused")),                 pytest.raises(SourceFetchError, match="^ConnectError$"):
+            make_adapter().fetch()
 
-    def test_timeout_returns_empty(self):
-        with patch(HTTPX_GET, side_effect=httpx.ReadTimeout("timed out")):
-            assert make_adapter().fetch() == []
+    def test_timeout_raises_short_reason(self):
+        with patch(HTTPX_GET, side_effect=httpx.ReadTimeout("timed out")),                 pytest.raises(SourceFetchError, match="^ReadTimeout$"):
+            make_adapter().fetch()
 
-    def test_http_error_returns_empty(self):
+    def test_http_error_raises_status(self):
         resp = mock_response("")
         resp.raise_for_status.side_effect = httpx.HTTPStatusError(
-            "503", request=MagicMock(), response=MagicMock()
+            "503", request=MagicMock(), response=MagicMock(status_code=503)
         )
-        with patch(HTTPX_GET, return_value=resp):
-            assert make_adapter().fetch() == []
+        with patch(HTTPX_GET, return_value=resp),                 pytest.raises(SourceFetchError, match="^http_503$"):
+            make_adapter().fetch()
 
     def test_malformed_html_does_not_raise(self):
         with patch(HTTPX_GET, return_value=mock_response("<html><a href='x")):
@@ -263,11 +266,6 @@ EUROLEAGUE_HTML = """
 
 
 class TestMultipleCategoryPages:
-    def test_config_scrapes_the_euroleague_folder(self):
-        cfg = get_source_config("sport5_sport")
-        assert CATEGORY_URL in cfg.category_urls
-        assert EUROLEAGUE_URL in cfg.category_urls
-
     def _fetch_both(self):
         pages = {CATEGORY_URL: FIXTURE_HTML, EUROLEAGUE_URL: EUROLEAGUE_HTML}
         adapter = Sport5ScrapeAdapter(
@@ -353,7 +351,7 @@ class TestSport5Ingestion:
         assert resp.status_code == 200
         result = resp.json()["sources"][0]
         assert result["fetched"] == 0
-        assert result["failed"] == 0
+        assert result["failed"] == 1  # recorded as a failure since #603 (#439)
 
     def test_sources_endpoint_exposes_sport5_pilot(self, admin_client):
         sources = admin_client.get("/api/ingest/sources").json()

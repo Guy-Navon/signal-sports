@@ -426,35 +426,70 @@ cannot ingest, pull images or upload backups. Templates live in `deploy/host/` a
 `deploy/systemd/`; personal values (hostnames, tailnet names, IPs, keys) never enter the
 repository.
 
-1. **The VM** (owner): Ubuntu 24.04, the owner's SSH public key added at order time, no paid
-   add-ons (backups are ours, §7). Note the provider's web console: it is the way back in if
-   SSH is ever closed by mistake.
-2. **Bootstrap** (one command, idempotent; steps 2–4 of the old manual list):
+1. **The VM** (owner): Ubuntu 24.04, no paid add-ons (backups are ours, §7). Note the
+   provider's web console (KVM): it is the way back in if SSH is ever closed by mistake, and
+   the initial password keeps working there after the lock. Two ways to get the first login:
+   - **SSH key at order time** (preferred when the order screen offers it): skip to step 2.
+   - **Provider-generated password** (e.g. OVHcloud's default): from the PC, log in once
+     interactively (`ssh ubuntu@<ip>`), change the password if asked (keep it in the password
+     manager: it is the console fallback), `exit`, then install the admin key and prove it
+     works without a password:
+     ```powershell
+     type $env:USERPROFILE\.ssh\signal_admin.pub | ssh ubuntu@<ip> "umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys"
+     ssh -i $env:USERPROFILE\.ssh\signal_admin -o PasswordAuthentication=no ubuntu@<ip> true
+     ```
+   Only the IP and the user name leave the owner's hands; the password never goes into chat.
+2. **Bootstrap, phase 1** (one command, idempotent; steps 2–4 of the old manual list). Password
+   login and public port 22 **stay as the provider left them**, so a mistake here cannot lock
+   anyone out:
    ```bash
-   git clone --depth 1 https://github.com/Guy-Navon/signal-sports.git /root/signal-src
-   sudo bash /root/signal-src/deploy/host/bootstrap.sh --admin-user <name>      --deploy-pubkey-file /root/deploy_from_pc.pub
-   sudo bash /opt/signal/deploy/host/verify-host.sh --admin-user <name>
+   sudo git clone --depth 1 https://github.com/Guy-Navon/signal-sports.git /root/signal-src
+   sudo bash /root/signal-src/deploy/host/bootstrap.sh --admin-user ubuntu --deploy-pubkey-file /tmp/signal_deploy.pub
+   sudo bash /opt/signal/deploy/host/verify-host.sh --admin-user ubuntu --expect-firewall
    ```
    It installs Docker Engine + Compose from Docker's signed repo (key fingerprint checked),
    `age`, `python3`, `flock`, `fuser`, unattended security updates, the daemon and journald
    caps and a 1 GB swap file; copies `deploy/` to `/opt/signal/deploy` **root-owned** (the
    `deploy` identity may sudo `signal-deploy.sh` but can never edit it); seeds `/etc/signal/`
    (root 0700) with `prod.env` and `backup.env` from the templates **once** (never
-   overwritten); creates `/srv/signal/prod/data` (10001:10001, 0700); the `admin` login (sudo,
-   key only) and the `deploy` user (forced command only, not in `docker`); installs the backup
-   units **without enabling them**; installs Tailscale; turns password SSH off (refused while no
-   key is installed); and enables ufw with nothing inbound except `tailscale0`, UDP 41641
-   (Tailscale direct) and SSH. It installs no secret, starts nothing and never runs
-   `tailscale up`. CI runs it twice on a fresh runner and then `verify-host.sh`.
-3. **Private access** (owner, once): `sudo tailscale up`, open the printed URL, then in the
-   admin console disable key expiry for the host. MagicDNS and HTTPS certificates on. Later:
-   `tailscale serve --bg 8080` (HTTPS → `127.0.0.1:8080`), **never Funnel**. Then re-run the
-   bootstrap with `--lock-ssh` (refused unless Tailscale is up) so SSH is reachable only over
-   the tailnet, and `verify-host.sh --expect-firewall`. `CSRF_ALLOWED_ORIGINS` = the exact
-   `https://<machine>.<tailnet>.ts.net` origin.
-4. **Settings and secrets** (owner, on the host only): `/etc/signal/prod.env` (admin
-   bootstrap, the origin, the LLM key), `/etc/signal/backup.env` (the B2 write-only key, the
-   monitor URL) and `/etc/signal/backup-recipients.txt` (the **public** `age` recipient).
+   overwritten); creates `/srv/signal/prod/data` (10001:10001, 0700); gives the admin
+   passwordless sudo and the `deploy` user a forced command only (not in `docker`); installs
+   the backup units **without enabling them**; installs Tailscale; and enables ufw with nothing
+   inbound except `tailscale0`, UDP 41641 (Tailscale direct) and SSH. It installs no secret,
+   starts nothing and never runs `tailscale up`. Re-run it from the checkout, never from
+   `/opt/signal/deploy` (refused). CI runs it twice on a fresh runner, then `verify-host.sh`,
+   and checks that it leaves sshd alone and refuses `--lock-ssh` without Tailscale.
+3. **Private access, then the lock** (owner approves one login link): `sudo tailscale up`
+   prints a URL; the owner opens it, then in the admin console disables key expiry for the host
+   (MagicDNS and HTTPS certificates on). Then **prove the way in before closing the old one**:
+   from the PC open a **new** session over the tailnet,
+   `ssh -o PasswordAuthentication=no ubuntu@<machine>` (MagicDNS name or 100.x address), and
+   from inside it run phase 2:
+   ```bash
+   sudo bash /root/signal-src/deploy/host/bootstrap.sh --admin-user ubuntu --lock-ssh
+   ```
+   It refuses unless Tailscale is up **and** the sshd log shows an `Accepted publickey` for the
+   admin from a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48). It then writes
+   `/etc/ssh/sshd_config.d/10-signal.conf` (no password, no keyboard-interactive, no root login;
+   it wins over cloud-init's `50-` drop-in) and deletes the public `22/tcp` rule. Keep that
+   session open, open **another** new one over the tailnet, and run
+   `verify-host.sh --expect-firewall --expect-locked`; finally confirm from the PC that
+   `ssh ubuntu@<public ip>` no longer answers. If anything fails, the provider console still
+   logs in with the password. Later: `tailscale serve --bg 8080` (HTTPS → `127.0.0.1:8080`),
+   **never Funnel**. `CSRF_ALLOWED_ORIGINS` = the exact `https://<machine>.<tailnet>.ts.net`
+   origin.
+4. **Settings and secrets** (owner, on the host only): one value at a time, typed hidden,
+   never in chat, history or a process list:
+   ```bash
+   sudo bash /opt/signal/deploy/host/set-secret.sh prod.env AUTH_ADMIN_PASSWORD
+   sudo bash /opt/signal/deploy/host/set-secret.sh prod.env CLASSIFICATION_API_KEY
+   sudo bash /opt/signal/deploy/host/set-secret.sh backup.env B2_APPLICATION_KEY_ID
+   sudo bash /opt/signal/deploy/host/set-secret.sh backup.env B2_APPLICATION_KEY
+   ```
+   (letters, digits and `. _ ~ + / = @ % ^ * , : ! ? -` only; the file stays root 0600).
+   Non-secret values (the origin, the admin email, the LLM base URL and model, the bucket name)
+   can be set the same way or with an editor. `/etc/signal/backup-recipients.txt` holds the
+   **public** `age` recipient only.
 5. **First deploy on an empty DB**: publish the images (§6), then
    `signal-deploy.sh validate <sha>` and `deploy <sha>`. `COMPOSE_PROFILES` empty and
    `SCHEDULER_ENABLED=false`: **no worker**.

@@ -3,9 +3,8 @@ name: Publish images
 # commit it is dispatched on (main only), smoke-tests them, pushes them to GHCR
 # tagged sha-<commit>, and prints the immutable digests to deploy with.
 #
-# Before the first run, the owner decides the package visibility (a new GHCR
-# package under a personal account starts PRIVATE; a private package needs a
-# read:packages token on the host). See docs/DEPLOYMENT.md.
+# The packages inherit the public repository's visibility (first run
+# 2026-12-11): anonymous pulls, no token on the host. See docs/DEPLOYMENT.md §6.
 on:
   workflow_dispatch:
     inputs:

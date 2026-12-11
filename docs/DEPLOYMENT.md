@@ -191,11 +191,11 @@ and a same-origin admin login accepted **through the proxy**; the DB owned by ui
 worker healthy, stopping on SIGTERM, exiting 0 and recording `stopped` **without running a
 cycle** (no source is fetched); and `DEPLOY_ENV=hosted` refusing `ALLOW_DEV_RESET`.
 
-**Publishing (owner decision before the first run).** A new GHCR package under a personal
-account starts **private**. Either make it public (the images contain code only, no secrets)
-or give the host a token limited to `read:packages`. Deploy by **digest**, never by a moving tag.
-The repository itself is public, so a private package hides nothing that the source does not
-already show; it only adds a long-lived token on the host. Container storage and bandwidth on
+**Publishing.** First run 2026-12-11 (`b39b827`): the packages pushed by this workflow
+**inherited the public repository's visibility** and pull anonymously, so the host needs no
+token. The images contain code only, no secrets, and the source is public anyway. To make them
+private instead, switch each package's visibility in its GitHub settings and give the host a
+token limited to `read:packages`. Deploy by **digest**, never by a moving tag. Container storage and bandwidth on
 GHCR are free today either way (GitHub promises a month's notice before any change), and public
 packages are free under every plan.
 

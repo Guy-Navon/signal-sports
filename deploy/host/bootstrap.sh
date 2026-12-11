@@ -12,6 +12,12 @@
 # It installs NO secret and never overwrites an existing file in /etc/signal.
 # It never starts the app, never enables a timer and never runs `tailscale up`.
 #
+# Two phases. The first run leaves the provider's initial access alone
+# (password login and public port 22), so a mistake cannot lock the owner out.
+# Once Tailscale is up and a NEW key login by the admin over Tailscale has
+# succeeded, `--lock-ssh` turns password and root login off and closes public
+# port 22. It refuses until the sshd log shows that key login.
+#
 # Options:
 #   --admin-user NAME        the owner's sudo login (created if missing, with
 #                            /root/.ssh/authorized_keys copied). Default: $SUDO_USER,
@@ -22,9 +28,9 @@
 #   --swap-mb N              create /swapfile of N MB when the host has no swap (default 1024; 0 = none)
 #   --skip-tailscale         do not install Tailscale
 #   --skip-firewall          do not touch ufw
-#   --skip-ssh-hardening     do not write the sshd drop-in
-#   --lock-ssh               remove the public SSH rule: SSH only over Tailscale.
-#                            Refused unless Tailscale is up on this host.
+#   --lock-ssh               keys only, no root login, no public port 22: SSH only
+#                            over Tailscale. Refused unless Tailscale is up and the
+#                            admin has logged in with a key from a Tailscale address.
 set -euo pipefail
 
 SRC_DEPLOY=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -35,7 +41,6 @@ IMAGE_OWNER=guy-navon
 SWAP_MB=1024
 SKIP_TAILSCALE=0
 SKIP_FIREWALL=0
-SKIP_SSH=0
 LOCK_SSH=0
 DOCKER_GPG_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 
@@ -50,14 +55,14 @@ while [ $# -gt 0 ]; do
     --swap-mb) SWAP_MB=${2:?}; shift 2 ;;
     --skip-tailscale) SKIP_TAILSCALE=1; shift ;;
     --skip-firewall) SKIP_FIREWALL=1; shift ;;
-    --skip-ssh-hardening) SKIP_SSH=1; shift ;;
     --lock-ssh) LOCK_SSH=1; shift ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
 done
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo bash $0 ...)"
+[ "$SRC_DEPLOY" != /opt/signal/deploy ] || die "run the checkout's copy (e.g. /root/signal-src/deploy/host/bootstrap.sh), not the installed one it overwrites"
 [ -f "$SRC_DEPLOY/compose.yaml" ] && [ -f "$SRC_DEPLOY/signal-deploy.sh" ] \
   || die "run from a checkout: $SRC_DEPLOY has no compose.yaml / signal-deploy.sh"
 # shellcheck disable=SC1091
@@ -244,30 +249,38 @@ else
   log "7/9 tailscale skipped"
 fi
 
-# ── 8. SSH: keys only; root login off once the admin has a key ──────────────
-if [ "$SKIP_SSH" -eq 0 ]; then
-  log "8/9 sshd"
+# ── 8. SSH lock (--lock-ssh only): keys only, no root login ─────────────────
+# The first run keeps the provider's initial access (password, public port 22).
+# Locking needs proof that the way in after the lock works: Tailscale up and a
+# key login by the admin from a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48).
+TS_ADDR='(100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+|fd7a:115c:a1e0:[0-9a-f:]+)'
+if [ "$LOCK_SSH" -eq 1 ]; then
+  log "8/9 sshd lock"
+  [ "$ts_up" -eq 1 ] || die "--lock-ssh refused: Tailscale is not up on this host (sudo tailscale up)"
+  [ -s "$admin_home/.ssh/authorized_keys" ] || die "--lock-ssh refused: $ADMIN_USER has no SSH key"
+  ts_key_logins=$({ journalctl --no-pager -o cat SYSLOG_IDENTIFIER=sshd SYSLOG_IDENTIFIER=sshd-session
+    cat /var/log/auth.log; } 2> /dev/null \
+    | grep -Ec "Accepted publickey for $ADMIN_USER from $TS_ADDR port" || true)
+  [ "$ts_key_logins" -gt 0 ] || die "--lock-ssh refused: no key login by $ADMIN_USER over Tailscale yet.
+  From the PC, open a NEW session: ssh -o PasswordAuthentication=no $ADMIN_USER@<tailscale name>
+  and re-run --lock-ssh from inside it."
   sshd_tmp=$(mktemp)
-  {
-    echo "# Signal Sports (deploy/host/bootstrap.sh)"
-    echo "PasswordAuthentication no"
-    echo "KbdInteractiveAuthentication no"
-    echo "PubkeyAuthentication yes"
-    if [ -s "$admin_home/.ssh/authorized_keys" ]; then echo "PermitRootLogin no"; fi
-  } > "$sshd_tmp"
-  if [ ! -s "$admin_home/.ssh/authorized_keys" ] && [ ! -s /root/.ssh/authorized_keys ]; then
-    rm -f "$sshd_tmp"
-    die "no SSH key for $ADMIN_USER or root: add one before turning password login off (or --skip-ssh-hardening)"
-  fi
+  cat > "$sshd_tmp" <<'SSHD'
+# Signal Sports (deploy/host/bootstrap.sh --lock-ssh)
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitRootLogin no
+SSHD
   if install_if_changed "$sshd_tmp" /etc/ssh/sshd_config.d/10-signal.conf 0644; then
     sshd -t || { rm -f /etc/ssh/sshd_config.d/10-signal.conf; die "sshd -t failed; drop-in removed"; }
     # Ubuntu 24.04 socket-activates ssh: new connections read the drop-in anyway.
     systemctl try-reload-or-restart ssh.service 2> /dev/null || true
-    log "sshd: key-only login"
+    log "sshd: key-only login, root login off"
   fi
   rm -f "$sshd_tmp"
 else
-  log "8/9 sshd skipped"
+  log "8/9 sshd unchanged: password login stays on until --lock-ssh"
 fi
 
 # ── 9. Firewall: nothing inbound except Tailscale (and SSH until --lock-ssh) ─
@@ -278,7 +291,6 @@ if [ "$SKIP_FIREWALL" -eq 0 ]; then
   ufw allow in on tailscale0 comment 'tailnet only' > /dev/null
   ufw allow 41641/udp comment 'tailscale direct (WireGuard)' > /dev/null
   if [ "$LOCK_SSH" -eq 1 ]; then
-    [ "$ts_up" -eq 1 ] || die "--lock-ssh refused: Tailscale is not up on this host (run 'tailscale up' first)"
     ufw delete allow 22/tcp > /dev/null 2>&1 || true
     log "public SSH closed: reach the host as $ADMIN_USER over Tailscale (provider console is the fallback)"
   else
@@ -291,12 +303,19 @@ else
   log "9/9 ufw skipped"
 fi
 
+if [ "$LOCK_SSH" -eq 1 ]; then
+  echo
+  echo "[bootstrap] locked. Before closing this session, open ANOTHER one from the PC over Tailscale"
+  echo "  (ssh $ADMIN_USER@<tailscale name>) and run: sudo bash /opt/signal/deploy/host/verify-host.sh --expect-firewall --expect-locked"
+  exit 0
+fi
 cat <<EOF
 
-[bootstrap] done. Nothing is running yet. Next (docs/DEPLOYMENT.md §11):
+[bootstrap] done. Nothing is running yet; password login and public SSH are still on. Next (docs/DEPLOYMENT.md §11):
   - tailscale: $( [ "$ts_up" -eq 1 ] && echo "up" || echo "run 'sudo tailscale up', open the printed URL, then disable key expiry for this machine in the admin console" )
-  - secrets: edit /etc/signal/prod.env and /etc/signal/backup.env (root 0600) on this host only
+  - prove the way in: from the PC, a NEW session  ssh -o PasswordAuthentication=no $ADMIN_USER@<tailscale name>
+  - then, inside it: sudo bash $0 --admin-user $ADMIN_USER --lock-ssh   (keys only, public port 22 closed)
+  - secrets: sudo bash /opt/signal/deploy/host/set-secret.sh prod.env KEY (and backup.env), on this host only
   - recipients: put the PUBLIC age recipient in /etc/signal/backup-recipients.txt
-  - first deploy (empty DB, no worker): signal-deploy.sh validate <sha>, then deploy <sha>
-  - then: tailscale serve --bg 8080, and re-run with --lock-ssh to close public SSH
+  - first deploy (empty DB, no worker): signal-deploy.sh validate <sha>, then deploy <sha>; tailscale serve --bg 8080
 EOF

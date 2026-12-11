@@ -3,15 +3,20 @@
 # (#268). Run as root on the host (and in CI after a rehearsal bootstrap).
 # Exit 0 only when every check passes. Changes nothing.
 #
-#   bash /opt/signal/deploy/host/verify-host.sh [--admin-user NAME] [--expect-firewall]
+#   bash /opt/signal/deploy/host/verify-host.sh [--admin-user NAME] [--expect-firewall] [--expect-locked]
+#
+#   --expect-firewall  ufw on (deny inbound, tailscale0 allowed), web port on loopback only
+#   --expect-locked    after bootstrap.sh --lock-ssh: keys only, no root login, no public port 22
 set -uo pipefail
 
 ADMIN_USER=${SUDO_USER:-ubuntu}
 EXPECT_FIREWALL=0
+EXPECT_LOCKED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --admin-user) ADMIN_USER=${2:?}; shift 2 ;;
     --expect-firewall) EXPECT_FIREWALL=1; shift ;;
+    --expect-locked) EXPECT_LOCKED=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -64,8 +69,15 @@ done
 if [ "$EXPECT_FIREWALL" -eq 1 ]; then
   check "ufw active, default deny incoming" bash -c 'ufw status verbose | grep -q "Status: active" && ufw status verbose | grep -q "deny (incoming)"'
   check "ufw allows tailscale0" bash -c 'ufw status | grep -q tailscale0'
-  check "password SSH off" bash -c 'sshd -T 2>/dev/null | grep -qx "passwordauthentication no"'
   check "web port bound to loopback only (nothing on 0.0.0.0:8080)" bash -c '! ss -ltnH | awk "{print \$4}" | grep -Eq "^(0\.0\.0\.0|\[::\]|\*):8080$"'
+fi
+
+if [ "$EXPECT_LOCKED" -eq 1 ]; then
+  for opt in "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin no"; do
+    check "sshd: $opt" bash -c "sshd -T | grep -qx '$opt'"
+  done
+  check "admin $ADMIN_USER has an SSH key" test -s "$(getent passwd "$ADMIN_USER" | cut -d: -f6)/.ssh/authorized_keys"
+  check "no public SSH rule in ufw" bash -c '! ufw status | grep -Eq "^22(/tcp)? "'
 fi
 
 echo

@@ -29,17 +29,18 @@ jobs:
   host-bootstrap:
     # Rehearses deploy/host/bootstrap.sh on a fresh Ubuntu 24.04 runner (#268):
     # ShellCheck, two runs (idempotence), the read-only layout check, and the
-    # refusal of a private key. Firewall, sshd and Tailscale are skipped here
-    # (they would cut the runner off); they are checked on the real host with
-    # verify-host.sh --expect-firewall.
+    # refusals of a private key and of --lock-ssh without Tailscale, and the
+    # hidden-input secret helper. Firewall and Tailscale are skipped here (they
+    # would cut the runner off); the first run must leave sshd alone. The lock
+    # is checked on the real host with verify-host.sh --expect-firewall --expect-locked.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      BOOTSTRAP_FLAGS: --admin-user signaladmin --swap-mb 0 --skip-firewall --skip-ssh-hardening --skip-tailscale
+      BOOTSTRAP_FLAGS: --admin-user signaladmin --swap-mb 0 --skip-firewall --skip-tailscale
     steps:
       - uses: actions/checkout@v7
       - name: ShellCheck
-        run: shellcheck -S warning deploy/host/bootstrap.sh deploy/host/verify-host.sh
+        run: shellcheck -S warning deploy/host/bootstrap.sh deploy/host/verify-host.sh deploy/host/set-secret.sh
       - name: Bootstrap (first run)
         run: |
           ssh-keygen -q -t ed25519 -N '' -C ci-deploy -f "$RUNNER_TEMP/deploy_key"
@@ -53,7 +54,29 @@ jobs:
           sudo grep -q '^# owner edit$' /etc/signal/prod.env
           [ "$(sudo grep -c ci-deploy /home/deploy/.ssh/authorized_keys)" -eq 1 ]
       - name: Verify the host layout
-        run: sudo bash deploy/host/verify-host.sh --admin-user signaladmin
+        run: |
+          sudo bash deploy/host/verify-host.sh --admin-user signaladmin
+          # Phase 1 keeps the provider's initial access: no sshd drop-in yet.
+          test ! -e /etc/ssh/sshd_config.d/10-signal.conf
+      - name: Refuses --lock-ssh while Tailscale is not up
+        run: |
+          # shellcheck disable=SC2086
+          if sudo bash deploy/host/bootstrap.sh $BOOTSTRAP_FLAGS --lock-ssh; then
+            echo "bootstrap locked SSH without Tailscale"; exit 1
+          fi
+          test ! -e /etc/ssh/sshd_config.d/10-signal.conf
+      - name: Secret helper (hidden input through a pty; refusals)
+        run: |
+          printf 'gsk_ci-value\ngsk_ci-value\n' \
+            | sudo script -qec 'bash deploy/host/set-secret.sh prod.env CLASSIFICATION_API_KEY' /dev/null
+          sudo grep -qx 'CLASSIFICATION_API_KEY=gsk_ci-value' /etc/signal/prod.env
+          [ "$(sudo stat -c '%a %U' /etc/signal/prod.env)" = '600 root' ]
+          # unknown key, piped stdin, and a value with a quote are all refused
+          if sudo bash deploy/host/set-secret.sh prod.env NOT_A_SETTING < /dev/null; then exit 1; fi
+          if echo x | sudo bash deploy/host/set-secret.sh prod.env AUTH_ADMIN_PASSWORD; then exit 1; fi
+          printf "a'b\na'b\n" \
+            | sudo script -qec 'bash deploy/host/set-secret.sh prod.env AUTH_ADMIN_PASSWORD' /dev/null || true
+          sudo grep -qx 'AUTH_ADMIN_PASSWORD=' /etc/signal/prod.env
       - name: Refuses a private key as the deploy key
         run: |
           # shellcheck disable=SC2086

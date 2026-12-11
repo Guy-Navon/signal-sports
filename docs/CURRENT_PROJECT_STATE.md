@@ -28,7 +28,7 @@ Runtime facts below carry their verification date. Re-check before relying on th
 | Telegram push | **Off** since 2026-09-13 (`TELEGRAM_NOTIFICATIONS_ENABLED=false`); 21 notifications ever, the last on 2026-07-24 |
 | Real usage | 6 users, 9 feedback events ever (last 2026-10-26), last login session 2026-10-26. The learning loop has effectively no real data |
 | Feed quality | Census gate baselines (2026-11-01, stored facts): Guy shown precision 95.9%, feed+ recall 73.9%. Census #3 fit half: 90% / 74%, no demonstrated change; held-out half sealed (§9) |
-| Open milestones | 10 Live Pilot (7 open), 11 Census #3 (2), 13 Off the owner's machine (12), 15 New UI (0 open, not yet closed). Which comes next — M13 or M10 — is an open owner decision (#427) |
+| Open milestones | 10 Live Pilot (7 open), 11 Census #3 (2), 13 Off the owner's machine (12), 15 New UI (0 open, not yet closed). M13 comes first (owner decision 2026-12-11, #427 closed) |
 
 ---
 
@@ -62,7 +62,7 @@ Desktop browser ─────────────────┤
                      Winner, Bamboo,                                  ONE JSON)
                      TheSportsDB)
 
-Public demo:  export_demo_snapshot.py (read-only DB) → static JSON → build:demo → Firebase Hosting (hourly)
+Public demo:  export_demo_snapshot.py (read-only DB) → static JSON → build:demo → Firebase Hosting (hourly task disabled 2026-12-11; the site keeps its last snapshot)
 ```
 
 **One ingestion cycle** (`app/ingestion/orchestration.py::orchestrate_cycle`): acquire the
@@ -307,8 +307,8 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 
 ## 11. Open work (GitHub, 2026-11-17)
 
-- **Owner decisions:** #427 next milestone (M13 hosting vs M10 pilot); #426 Census #3 held-out
-  half; #267 where the stack runs ([HOSTING_PLAN.md](HOSTING_PLAN.md) §18 is the proposal).
+- **Owner decisions:** #426 Census #3 held-out half. Decided 2026-12-11: M13 first (#427) and
+  the hosting topology (#267: B, B2 backups, GitHub Free $0, Tailscale; provider and costs on #268).
 - **M13 Off the owner's machine:** #262 hosted-model evaluation, #263 images (built), #266
   backups, #268 provision, #269 cutover (owner-run), #270 snapshots, #200 abuse gate, #319
   backfill/lease coordination, #333 SMTP, #335 Google QA. Repository preparation is done and

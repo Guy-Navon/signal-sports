@@ -1,10 +1,13 @@
 # Deployment — the hosted stack
 
 **Status: implemented and validated in CI only.** The images build and pass an isolated smoke
-test in GitHub Actions. **Nothing has run on a real host yet**: no server exists, no image has
-been published, and the live system still runs on the owner's PC. The decisions still open
-(topology A or B, host, LLM, backup target) are in [HOSTING_PLAN.md](HOSTING_PLAN.md) §18; this
-file describes only what exists in the repository and is the same for every one of them.
+test in GitHub Actions, and `deploy/host/bootstrap.sh` is rehearsed on a fresh Ubuntu runner.
+**Nothing has run on a real host yet**: no server exists, no image has been published, and the
+live system still runs on the owner's PC. Decided (#267, 2026-12-11): topology B (a small x86
+VM for prod on Docker Compose; dev stays local, Codespaces optional), backups on Backblaze B2,
+GitHub Free with no payment method, private access over Tailscale. The provider is the owner's
+purchase; the 2026-12-11 cost re-check is on #268. This file describes only what exists in the
+repository and is the same for any provider.
 
 This is the living contract for running Signal outside the PC (milestone 13, #263). The plan
 stays the reasoning; this file is the "how".
@@ -191,6 +194,10 @@ cycle** (no source is fetched); and `DEPLOY_ENV=hosted` refusing `ALLOW_DEV_RESE
 **Publishing (owner decision before the first run).** A new GHCR package under a personal
 account starts **private**. Either make it public (the images contain code only, no secrets)
 or give the host a token limited to `read:packages`. Deploy by **digest**, never by a moving tag.
+The repository itself is public, so a private package hides nothing that the source does not
+already show; it only adds a long-lived token on the host. Container storage and bandwidth on
+GHCR are free today either way (GitHub promises a month's notice before any change), and public
+packages are free under every plan.
 
 ## 7. Backups, dev snapshots and restore
 
@@ -237,6 +244,11 @@ tier per night (the 1st of the month: monthly; Sunday: weekly; otherwise daily).
    upload a newer version under the same name [A: B2 docs]. What protects history is: unique
    names (a timestamp per object), Object Lock, and lifecycle rules owned by the owner, not by
    the host.
+
+6. **A hard $0 cap**: under Caps & Alerts, set the daily storage, download and transaction caps to
+   $0 so B2 refuses work rather than bill [A: confirm the cap behaviour in the console]. Our
+   data stays inside the 10 GB free tier for well over a year (#268 cost re-check: ≈ 21 MB per
+   compressed backup today × 28 kept objects ≈ 0.6 GB).
 
 Credentials go only into `/etc/signal/backup.env` on the host (root 0600), never into chat,
 issues, git or an image. R2 is not implemented: its tokens can't be write-only (HOSTING_PLAN §12.2);
@@ -405,35 +417,65 @@ Give each person their temporary password over a private channel and ask them to
 on the Account page. Only then deploy the revert. On the host the tool runs inside the api
 container (`docker compose exec api python scripts/set_user_password.py ...`).
 
-## 11. Host setup checklist (#268; owner-run, nothing done)
+## 11. Host setup checklist (#268)
 
-Templates are in `deploy/host/` and `deploy/systemd/`; none is installed anywhere. Personal values
-(hostnames, tailnet names, IPs, keys) never go into the repository.
+Provider-agnostic: any x86 VM with Ubuntu 24.04 LTS, ≥ 2 GB RAM, ≥ 20 GB disk and a public IPv4.
+**IPv4 is required**: on 2026-12-11 Sport5, ONE's API, Walla, Israel Hayom, ESPN, Bamboo, ghcr.io,
+github.com and B2's API (`api.backblazeb2.com`) published no AAAA record, so an IPv6-only VM
+cannot ingest, pull images or upload backups. Templates live in `deploy/host/` and
+`deploy/systemd/`; personal values (hostnames, tailnet names, IPs, keys) never enter the
+repository.
 
-1. **Accounts and the VM** (owner): per the topology decision (HOSTING_PLAN §18). Unattended
-   security updates on.
-2. **Packages**: Docker Engine with the Compose plugin, `age`, `python3`, `curl`, `util-linux`
-   (`flock`), `psmisc` (`fuser`). `deploy/host/docker-daemon.json` (log rotation, live-restore)
-   and `deploy/host/journald-signal.conf` (a journal size cap).
-3. **Layout**: `/opt/signal/deploy/` (this repo's `deploy/` directory), `/etc/signal/`
-   (root 0700: `prod.env` from `deploy/signal.env.example`, `backup.env` from
-   `deploy/backup.env.example`, the two **public** recipient files), and
-   `/srv/signal/prod/data` owned by `10001:10001`, mode 0700. `deploy/.env` from
-   `deploy/.env.example`.
-4. **Identities**: `admin` (sudo, the owner's key plus an offline emergency key); `deploy`
-   (`deploy/host/signal-deploy-ssh` as the forced command for a key that exists **only on the
-   PC**, plus `deploy/host/sudoers.signal-deploy`; **not** in the `docker` group). Topology A only:
-   a `dev` user with no sudo, no `docker` group, no access to `/srv/signal` or `/etc/signal`, and
-   `deploy/host/user-1001.slice.limits.conf`.
-5. **Private access**: Tailscale on the host (tagged node); `tailscale serve` HTTPS → 
-   `127.0.0.1:8080`; **never Funnel**; a provider firewall with no inbound rules [A: Tailscale
-   still connects]. `CSRF_ALLOWED_ORIGINS` = the exact `https://<machine>.<tailnet>.ts.net` origin.
-6. **First deploy on an empty DB**: publish the images, then `signal-deploy.sh validate <sha>`
-   and `deploy <sha>`. `COMPOSE_PROFILES` empty and `SCHEDULER_ENABLED=false`: **no worker**.
-7. **Checks before data arrives**: `/health` and the login page through Serve from the phone;
-   `scripts/source_probe.py` from the host (§9); the healthchecks
-   checks created (owner) with their URLs in `prod.env` / `backup.env`; `backup.sh --validate`
-   and `devsnap.sh --validate`; then enable `signal-backup.timer` and `signal-devsnap.timer`.
+1. **The VM** (owner): Ubuntu 24.04, the owner's SSH public key added at order time, no paid
+   add-ons (backups are ours, §7). Note the provider's web console: it is the way back in if
+   SSH is ever closed by mistake.
+2. **Bootstrap** (one command, idempotent; steps 2–4 of the old manual list):
+   ```bash
+   git clone --depth 1 https://github.com/Guy-Navon/signal-sports.git /root/signal-src
+   sudo bash /root/signal-src/deploy/host/bootstrap.sh --admin-user <name>      --deploy-pubkey-file /root/deploy_from_pc.pub
+   sudo bash /opt/signal/deploy/host/verify-host.sh --admin-user <name>
+   ```
+   It installs Docker Engine + Compose from Docker's signed repo (key fingerprint checked),
+   `age`, `python3`, `flock`, `fuser`, unattended security updates, the daemon and journald
+   caps and a 1 GB swap file; copies `deploy/` to `/opt/signal/deploy` **root-owned** (the
+   `deploy` identity may sudo `signal-deploy.sh` but can never edit it); seeds `/etc/signal/`
+   (root 0700) with `prod.env` and `backup.env` from the templates **once** (never
+   overwritten); creates `/srv/signal/prod/data` (10001:10001, 0700); the `admin` login (sudo,
+   key only) and the `deploy` user (forced command only, not in `docker`); installs the backup
+   units **without enabling them**; installs Tailscale; turns password SSH off (refused while no
+   key is installed); and enables ufw with nothing inbound except `tailscale0`, UDP 41641
+   (Tailscale direct) and SSH. It installs no secret, starts nothing and never runs
+   `tailscale up`. CI runs it twice on a fresh runner and then `verify-host.sh`.
+3. **Private access** (owner, once): `sudo tailscale up`, open the printed URL, then in the
+   admin console disable key expiry for the host. MagicDNS and HTTPS certificates on. Later:
+   `tailscale serve --bg 8080` (HTTPS → `127.0.0.1:8080`), **never Funnel**. Then re-run the
+   bootstrap with `--lock-ssh` (refused unless Tailscale is up) so SSH is reachable only over
+   the tailnet, and `verify-host.sh --expect-firewall`. `CSRF_ALLOWED_ORIGINS` = the exact
+   `https://<machine>.<tailnet>.ts.net` origin.
+4. **Settings and secrets** (owner, on the host only): `/etc/signal/prod.env` (admin
+   bootstrap, the origin, the LLM key), `/etc/signal/backup.env` (the B2 write-only key, the
+   monitor URL) and `/etc/signal/backup-recipients.txt` (the **public** `age` recipient).
+5. **First deploy on an empty DB**: publish the images (§6), then
+   `signal-deploy.sh validate <sha>` and `deploy <sha>`. `COMPOSE_PROFILES` empty and
+   `SCHEDULER_ENABLED=false`: **no worker**.
+6. **Checks before data arrives**: `/health` and the login page through Serve **from the phone
+   with the PC off**; `scripts/source_probe.py` from the host (§9); the healthchecks checks
+   (owner) with their URLs in `prod.env` / `backup.env`; `backup.sh --validate`; then enable
+   `signal-backup.timer` (`signal-devsnap.timer` only if a codespace is used).
+7. **Ingestion trial on the staging DB** (time-boxed, before the cutover): set
+   `SCHEDULER_ENABLED=true`, the hosted LLM settings and `COMPOSE_PROFILES=worker`, deploy, and
+   watch a few cycles: articles fetched and inserted, the LLM gate classifying
+   (`GET /api/scheduler/health`, the worker log), results sync. Telegram stays off. The PC
+   worker must be **stopped** meanwhile: both would share the LLM's free-tier limits. This DB
+   is **throwaway**: the cutover's `restore.sh apply` moves it aside unread, and nothing from it
+   is ever merged into the corpus. Then turn the worker off again (`COMPOSE_PROFILES=` and
+   `SCHEDULER_ENABLED=false`, redeploy).
+8. **Restore drill into a separate environment**: after the first nightly backup, download
+   that object from B2 to the PC, decrypt it with the offline key (§7.4), run
+   `restore.sh verify` on the result, and open it in an environment that is not prod: a local
+   API on a copy (`DATABASE_URL=sqlite:///./data/restore_drill.db`) or
+   `restore.sh rehearse` (second API on `127.0.0.1:18081`). Record the object name, the
+   integrity result and the row counts on #266.
 
 ## 12. Cutover runbook (#269; owner-run)
 
@@ -497,7 +539,7 @@ or changed. `[D]` marks a decision that belongs to the owner; `[O]` an owner-run
 |---|---|---|
 | Runs | uvicorn + Vite dev server + `python -m app.worker`, by hand | §1: Compose, `restart: unless-stopped`, Docker enabled at boot |
 | After a reboot | **nothing restarts** (no autostart exists today) | Docker restarts api, web and worker |
-| Phone access | Tailscale Serve → Vite `127.0.0.1:5173`. The PC must be on | Tailscale Serve → `127.0.0.1:8080` (§11 step 5) |
+| Phone access | Tailscale Serve → Vite `127.0.0.1:5173`. The PC must be on | Tailscale Serve → `127.0.0.1:8080` (§11 step 3) |
 | Cost | none | the host `[D]` (HOSTING_PLAN §18) |
 
 **Phone access, precisely.** Vite and uvicorn bind `127.0.0.1` on the PC, and nginx binds
@@ -672,9 +714,9 @@ addressed here):
 
 ## 16. Not done yet
 
-Everything above is repository preparation. Still open: the owner's decisions and accounts
-(HOSTING_PLAN §18), the first image publication, the host itself (#268), the hosted LLM
-evaluation and switch (#262), the cutover (#269) and the 7-day observation (HOSTING_PLAN §15).
+Everything above is repository preparation. Still open: the owner's accounts and the VM
+(#268), the first image publication, the host checks of §11, the hosted LLM switch on the host
+(#262), the cutover (#269) and the 7-day observation (HOSTING_PLAN §15).
 
 ## 17. Public read-only demo (#458)
 

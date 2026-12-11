@@ -20,7 +20,10 @@ done
 fails=0
 ok()   { printf 'ok    %s\n' "$*"; }
 bad()  { printf 'FAIL  %s\n' "$*"; fails=$((fails + 1)); }
-check() { local desc=$1; shift; if "$@" > /dev/null 2>&1; then ok "$desc"; else bad "$desc"; fi; }
+check() { # check DESC CMD...: on failure, show the command's output to name the cause
+  local desc=$1 out; shift
+  if out=$("$@" 2>&1); then ok "$desc"; else bad "$desc"; [ -z "$out" ] || printf '%s\n' "$out" | sed 's/^/      /'; fi
+}
 mode_owner() { [ "$(stat -c '%a %U:%G' "$1" 2> /dev/null)" = "$2" ]; }
 
 check "docker compose plugin" docker compose version
@@ -50,7 +53,7 @@ check "forced command refuses arbitrary commands" bash -c \
   'out=$(SSH_ORIGINAL_COMMAND="rm -rf /" sh /usr/local/sbin/signal-deploy-ssh 2>&1); [ $? -eq 2 ] && echo "$out" | grep -q refused'
 check "every deploy key is restricted to the forced command" bash -c \
   '[ "$(grep -c -v -e "^restrict,command=\"/usr/local/sbin/signal-deploy-ssh\" " -e "^$" /home/deploy/.ssh/authorized_keys)" -eq 0 ]'
-check "sudoers valid" visudo -cq
+check "sudoers valid" visudo -c
 
 for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer; do
   check "unit $u installed" test -f "/etc/systemd/system/$u"

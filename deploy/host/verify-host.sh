@@ -53,7 +53,9 @@ check "forced command refuses arbitrary commands" bash -c \
   'out=$(SSH_ORIGINAL_COMMAND="rm -rf /" sh /usr/local/sbin/signal-deploy-ssh 2>&1); [ $? -eq 2 ] && echo "$out" | grep -q refused'
 check "every deploy key is restricted to the forced command" bash -c \
   '[ "$(grep -c -v -e "^restrict,command=\"/usr/local/sbin/signal-deploy-ssh\" " -e "^$" /home/deploy/.ssh/authorized_keys)" -eq 0 ]'
-check "sudoers valid" visudo -c
+for f in /etc/sudoers.d/signal-deploy /etc/sudoers.d/90-signal-admin; do
+  check "$f valid, root 0440" bash -c "visudo -cf '$f' && [ \"\$(stat -c '%a %U' '$f')\" = '440 root' ]"
+done
 
 for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer; do
   check "unit $u installed" test -f "/etc/systemd/system/$u"

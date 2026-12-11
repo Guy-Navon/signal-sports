@@ -26,6 +26,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  host-bootstrap:
+    # Rehearses deploy/host/bootstrap.sh on a fresh Ubuntu 24.04 runner (#268):
+    # ShellCheck, two runs (idempotence), the read-only layout check, and the
+    # refusal of a private key. Firewall, sshd and Tailscale are skipped here
+    # (they would cut the runner off); they are checked on the real host with
+    # verify-host.sh --expect-firewall.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BOOTSTRAP_FLAGS: --admin-user signaladmin --swap-mb 0 --skip-firewall --skip-ssh-hardening --skip-tailscale
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck -S warning deploy/host/bootstrap.sh deploy/host/verify-host.sh
+      - name: Bootstrap (first run)
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -C ci-deploy -f "$RUNNER_TEMP/deploy_key"
+          # shellcheck disable=SC2086
+          sudo bash deploy/host/bootstrap.sh $BOOTSTRAP_FLAGS --deploy-pubkey-file "$RUNNER_TEMP/deploy_key.pub"
+      - name: Bootstrap again (idempotent; must not duplicate the key or overwrite /etc/signal)
+        run: |
+          echo "# owner edit" | sudo tee -a /etc/signal/prod.env > /dev/null
+          # shellcheck disable=SC2086
+          sudo bash deploy/host/bootstrap.sh $BOOTSTRAP_FLAGS --deploy-pubkey-file "$RUNNER_TEMP/deploy_key.pub"
+          sudo grep -q '^# owner edit$' /etc/signal/prod.env
+          [ "$(sudo grep -c ci-deploy /home/deploy/.ssh/authorized_keys)" -eq 1 ]
+      - name: Verify the host layout
+        run: sudo bash deploy/host/verify-host.sh --admin-user signaladmin
+      - name: Refuses a private key as the deploy key
+        run: |
+          # shellcheck disable=SC2086
+          if sudo bash deploy/host/bootstrap.sh $BOOTSTRAP_FLAGS --deploy-pubkey-file "$RUNNER_TEMP/deploy_key"; then
+            echo "bootstrap accepted a PRIVATE key"; exit 1
+          fi
+
   build-and-smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

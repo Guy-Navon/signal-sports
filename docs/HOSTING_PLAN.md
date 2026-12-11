@@ -6,6 +6,13 @@
 > #262 stays open). Read the plan's "stop Ollama" first-relief step (T1) as done in that interim
 > form. Current state: [CURRENT_PROJECT_STATE.md](CURRENT_PROJECT_STATE.md).
 
+**Update 2026-12-11 (decisions and a cost re-check; the body below is unchanged history).** The
+owner decided on #267: topology **B**, backups on **B2**, **GitHub Free with no payment method**,
+private over Tailscale; the LLM path is already Groq (#262). The cost re-check on #268 found
+that **Hetzner Cloud lists every cloud plan as "currently unavailable"** (CX23 €5.99/month incl.
+IPv4 excl. VAT, NBG1/HEL1) and that the corpus is now ~200 MB (≈ 21 MB compressed), not 37 MB.
+The provider choice and its prices live on #268; the steps live in [DEPLOYMENT.md](DEPLOYMENT.md) §11.
+
 **Status: PROPOSAL under owner review. Version 3.1, 2026-10-13.** The repository preparation
 shared by every option is now implemented and validated in CI only (images, Compose, safety
 guards, the devcontainer, the OpenAI-compatible provider, monitoring, backups, restore and deploy

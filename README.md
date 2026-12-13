@@ -12,10 +12,12 @@ Read only the few stories that matter to *you*, without checking seven sports si
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 
-<img src="docs/assets/readme/feed-2026-11.png" alt="Guy's real feed on 2026-11-18: four lead stories across the top, a strip of followed results, and the rest of the ranking below" width="900">
+<img src="docs/assets/readme/feed-2026-12.png" alt="Guy's real feed on 2026-12-13: four lead stories across the top, a strip of followed results, and the rest of the ranking below" width="900">
 
-<sub>The real feed of the `guy` profile on 2026-11-18, built from the live corpus: 75 stories passed
-the filter (21 of them important) out of 7,245 ingested reports.</sub>
+<sub>The real feed of the `guy` profile on 2026-12-13, from a copy of the live corpus: 55 stories passed
+the filter (18 of them important) out of 13,652 ingested reports. The four lead stories are one
+event (Deni Avdija named to the NBA Cup all-tournament team) from four sites that clustering did
+not merge, a known gap (<a href="https://github.com/Guy-Navon/signal-sports/issues/508">#508</a>).</sub>
 
 </div>
 
@@ -23,7 +25,7 @@ the filter (21 of them important) out of 7,245 ingested reports.</sub>
 
 ## Contents
 
-[Why](#why) · [Real examples](#real-examples-one-day-two-readers) · [How it works](#how-it-works) ·
+[Why](#why) · [Real examples](#real-examples-two-days-two-readers) · [How it works](#how-it-works) ·
 [Engineering](#engineering) · [Quality](#how-quality-is-measured) · [Tech stack](#tech-stack) ·
 [Quick start](#quick-start) · [Status](#status-and-limitations) · [Docs](#docs)
 
@@ -49,28 +51,29 @@ while another never sees it.
 | `low_feed` | Visible, low priority |
 | `hidden` | Not in the feed; visible only in the debug view |
 
-## Real examples: one day, two readers
+## Real examples: two days, two readers
 
 Every headline below is a real article that the worker ingested from Israeli sports sites,
-scored by the production engine against two profiles:
+scored by the production engine against two live profiles:
 
 - **Guy**, a basketball power user: Maccabi Tel Aviv basketball first, then the EuroLeague, the
-  EuroCup, the NBA (broadly) and the Israeli league; football and tennis only at low priority.
+  EuroCup, the NBA and the Israeli league, plus Deni Avdija and Oded Kattash. Football and tennis
+  are turned down.
 - **Casual Deni fan**, who follows Deni Avdija and nothing else.
 
-In the 48 hours to the morning of 2026-11-18 the sources published **480 articles** (224 football,
-193 basketball, 19 tennis, 44 with no confidently known sport). **Guy sees 118 of them. The
-Deni fan sees 25.** Neither got a push.
+In the 48 hours to the morning of 2026-12-12 the sources published **417 articles** (165 football,
+142 basketball, 5 tennis, 105 with no confidently known sport). **Guy sees 99 of them** (22 as
+important); none of the football stories reaches him. **The Deni fan sees 18.** Each got one
+push, and that push was wrong (see [below](#push-rare-by-design-and-currently-wrong)).
 
 | Headline (source) | Facts the classifier extracted | Guy | Deni fan |
 |---|---|---|---|
-| [בלי דני אבדיה הפצוע: פורטלנד ספגה הפסד אכזרי מול מינסוטה](https://www.israelhayom.co.il/sport/article/21877744) (Israel Hayom) | basketball · NBA · Deni Avdija, Portland, Minnesota · `injury` | `high_feed` | `high_feed` |
-| [פינץ' איבד סבלנות: התעמת עם השופט בגלל אבדיה](https://www.one.co.il/Article/539089.html) (ONE) | basketball · NBA · Deni Avdija · `news` | `feed` | `high_feed` |
-| [בעיטה מפוארת בדלי: מכבי תל אביב הפסידה לאולימפיאקוס](https://sports.walla.co.il/item/3876572) (Walla) | basketball · EuroLeague · Maccabi TLV, Olympiacos · `match_result` | `high_feed` | `hidden` |
-| [החזרה מתעכבת: לונדברג יעבור ניתוח בברך](https://www.sport5.co.il/articles.aspx?FolderID=405&docID=568053) (Sport5, also Israel Hayom) | basketball · Israeli league · Maccabi TLV · `injury` | `high_feed` | `hidden` |
-| [דטרויט עצרה את סן אנטוניו, הניקס חגגו בטורונטו](https://www.one.co.il/Article/539187.html) (ONE, also Ynet) | basketball · NBA · four clubs · `match_result` | `feed` | `hidden` |
-| [כך הפועל ירושלים הפכה לקבוצה הטובה ביותר בכדורסל הישראלי](https://www.ynet.co.il/sport/article/rjuetv000fg) (Ynet) | basketball · Israeli league · Hapoel Jerusalem · `news` | `low_feed` | `hidden` |
-| [ז'ופאריץ' ינותח, פחימה חזר לאימוני הפועל חיפה](https://www.one.co.il/Article/539040.html) (ONE) | football · Israeli Premier League · Hapoel Haifa · `injury` | `hidden` | `hidden` |
+| [מדהים: דני אבדיה ממשיך לטפס בדירוג ה-MVP של ה-NBA](https://sports.walla.co.il/item/3879206) (Walla) | basketball · NBA · Deni Avdija · `news` | `high_feed` | `high_feed` |
+| ["דני אבדיה וג'ה מוראנט? זה נראה נורא רק למראית עין"](https://www.sport5.co.il/articles.aspx?FolderID=8166&docID=571839) (Sport5) | basketball · NBA · Deni Avdija · `news` | `feed` | `high_feed` |
+| [בדרך אל הים: מכבי תל אביב הפסידה גם לווירטוס בולוניה](https://sports.walla.co.il/item/3879196) (Walla) | basketball · EuroLeague · Maccabi TLV, Virtus Bologna · `match_result` | `high_feed` | `hidden` |
+| [הזעזוע בהפועל ת"א מתקרב: סקאריולו צפוי להחליף את איטודיס כבר בסוף החודש](https://www.ynet.co.il/sport/israelibasketball/article/syhg9coemg) (Ynet) | basketball · EuroLeague · Hapoel TLV · `negotiation` | `high_feed` | `hidden` |
+| [50 הפרש למיאמי, ניצחון ענק לדטרויט על פילדלפיה](https://www.one.co.il/Article/541366.html) (ONE, also Ynet) | basketball · NBA · Detroit, Philadelphia · `match_result` | `feed` | `hidden` |
+| [אחרי 22 שנה: ה-NBA בדרך לצרף שתי קבוצות חדשות](https://www.one.co.il/Article/541330.html) (ONE) | basketball · NBA · Charlotte · `news` | `low_feed` | `hidden` |
 
 What the table shows:
 
@@ -78,49 +81,50 @@ What the table shows:
   someone who follows the whole NBA and noise for someone who follows one player.
 - **The Deni fan rates Deni higher than Guy does.** For Guy, Deni is one interest among many. For
   the fan, he is the only one.
-- **Injuries are important, not urgent.** Lundberg's knee surgery is `high_feed`, not `push`. That
-  is an explicit product rule: an injury never triggers a push.
-- **Weaker interests are kept but pushed down.** A general feature about Hapoel Jerusalem (its
-  "why" line: the club plays in the EuroCup, which Guy follows) lands at `low_feed`; football
-  injury news, a sport Guy follows at low priority, disappears.
+- **Maccabi results are important, never urgent.** A Maccabi loss is `high_feed` for Guy, by an
+  explicit owner rule; a Maccabi result never triggers a push.
+- **Weaker interests are kept but pushed down.** League news with no followed team lands at
+  `low_feed`; football, which Guy turned down, disappears.
 
 Each visible card carries a Hebrew "why" line built from the actual contribution path, for
 example *"מכבי תל אביב (כדורסל) ברשימת המעקב שלך"* or
-*"פורטלנד בלייזרס משחקת ב-NBA, שברשימת המעקב שלך · בכתבה: דני אבדיה"*.
+*"NBA ברשימת המעקב שלך · בכתבה: דני אבדיה"*.
 
-### A real push
+### Push: rare by design, and currently wrong
 
-Push is reserved for a few explicit rules. On 2026-11-10, Ynet published
-[**"הרכז קמאר בולדווין חתם במכבי ת"א"**](https://www.ynet.co.il/sport/israelibasketball/article/cd5naodj6).
-Guy's profile has an `always_push` rule for Maccabi signings, and the headline states a completed
-signing, so it scored `push` for Guy. For the Deni fan it was `hidden`. (Telegram delivery has been
-off since September, so the push was scored, not sent.) The night before, Sport5 reported the
-same move while it was still open,
-["מכבי מצאה רכש? קמאר בולדווין קרוב לחתימה"](https://www.sport5.co.il/articles.aspx?FolderID=274&docID=567117),
-and that stayed at `feed`: a transaction that is only *close* does not pass the severity gate.
+Push comes only from explicit `always_push` rules (Guy has six: Maccabi signings, negotiations and
+governance, NBA star trades, and a Deni Avdija trade) behind a factual severity gate. In the 30
+days to 2026-12-12 the engine scored 5 articles `push` for Guy and 4 for the Deni fan, and **none of
+them was a real push event**. Four came from the Deni trade rule firing on someone else's trade or
+on a retrospective, for example
+[טרייד ענק ב-NBA: חברו של דני אבדיה ישחק עם דני וולף ובן שרף](https://www.israelhayom.co.il/sport/world-basketball/article/22043794)
+(Israel Hayom, 2026-12-11): Deni is named, but the trade is his friend's. Telegram delivery has
+been off since September, so nothing was sent. The fix is tracked in
+[#618](https://github.com/Guy-Navon/signal-sports/issues/618).
 
 ### A real cluster, and real misses
 
-The Baldwin signing was reported at least five times in 30 hours. Sport5's "close to signing",
-Ynet's "signed" and Walla's
-["קמאר חתימה: עשרה דברים שלא ידעתם על קמאר בולדווין"](https://sports.walla.co.il/item/3875760)
-were grouped into one story. The card takes the highest decision among the members Guy can see
-(`push`), and the Walla piece, `hidden` for Guy, never appears in it. But two more reports of the
-same signing, Walla's
-["המחליף של איפה לונדברג: קמאר בולדווין חתם במכבי תל אביב"](https://sports.walla.co.il/item/3875744)
-and Sport5's next-morning
-["רשמי: קמאר בולדווין חתם במכבי ת"א"](https://www.sport5.co.il/articles.aspx?FolderID=405&docID=567183),
-stayed outside the cluster. One signing produced three push-level cards, and because Baldwin is
-not in the taxonomy, the planner's same-development check (which needs a registered person) would
-not merge them into one message either.
+That trade was reported by Israel Hayom, Ynet and Sport5, and the three reports form one card
+listing all three sources. The card takes the highest decision among the members the reader can
+see: `push` for Guy, from Israel Hayom's copy; for the Deni fan, the Ynet and Sport5 copies, which
+do not name Deni, are `hidden` and never appear in the card.
 
-Recall has the same root. Sport5's
-["התעלל במכבי": ברשת הריעו ללורנזו בראון](https://www.sport5.co.il/articles.aspx?FolderID=274&docID=567666)
-(2026-11-14) is about Maccabi, but a bare `מכבי` never resolves to a club and Brown is not in the
-taxonomy, so the article has no entity and no competition and is `hidden` for Guy.
+Clustering still misses merges. Maccabi's loss to Virtus Bologna on 2026-12-11 was reported four
+times: Ynet's and ONE's copies of the same report were grouped, while Walla's and Israel Hayom's
+stayed separate, so Guy got three `high_feed` cards for one game.
 
-That is the main weakness today: **recall on stories that name no registered team or person.**
-In the October census, 71 of 76 wrongly hidden stories had no competition, and 34 had no entity.
+Classification can also be wrong, not only unsure. Four reports that the Holon handball team won
+the league's first round, two of them with `כדוריד` (handball) in the title, were stored as
+basketball · Israeli league · `title_win`, and their card reached Guy as `high_feed`
+([#619](https://github.com/Guy-Navon/signal-sports/issues/619)). Abstaining (`sport=unknown`) would
+have been right.
+
+Recall misses have one main root: a story that names no registered team or person. Israel Hayom's
+[מכבי תל אביב השיקה מדים מיוחדים לציון 120 להקמת המועדון](https://www.israelhayom.co.il/sport/article/22034901)
+(2026-12-10) names the club in full, but `מכבי תל אביב` alone is shared by the football and
+basketball clubs, and nothing in the text says which, so the article has no entity and is
+`hidden` for Guy. In the October census, 71 of 76 wrongly hidden stories had no competition, and
+34 had no entity.
 
 ## How it works
 
@@ -138,7 +142,8 @@ flowchart LR
     H --> N["Telegram planner<br/>(one push per story)"]
 ```
 
-1. **Ingest.** A background worker pulls five Hebrew sources every 5 minutes.
+1. **Ingest.** A background worker pulls five Hebrew sources every 5 minutes: three RSS feeds,
+   Sport5's Google News sitemaps and ONE's public JSON.
 2. **Understand.** Every article becomes user-independent *facts*. The classifier abstains when
    it is unsure, because a false fact is worse than a missing one.
 3. **Group.** Reports about the same story collapse into one card, listing all its sources.
@@ -161,11 +166,14 @@ Desktop browser ─────────────────┤
                                  │
           Worker  python -m app.worker          5-min cycles behind a durable lease
                                  │
-          LLM (OpenAI-compatible or Ollama)   results providers   Telegram Bot API
+          LLM (Groq, OpenAI-compatible)   results providers   Telegram Bot API (off)
+
+Public demo:  read-only export of guy's feed → static JSON → Firebase Hosting
+Hosted stack: Docker Compose on a VPS, tailnet-only (first deploy 2026-12-11, empty DB)
 ```
 
-The API and the worker are separate processes sharing one SQLite file in WAL mode. The worker
-takes a **single-flight lease** row before each cycle, so a restart or a second worker cannot run
+This is the owner's Windows PC today (`DEPLOY_ENV=local`). The API and the worker are separate
+processes sharing one SQLite file in WAL mode. The worker takes a **single-flight lease** row before each cycle, so a restart or a second worker cannot run
 overlapping cycles. A heartbeat row (`worker_status`) shows whether the worker is alive.
 
 ### One ingestion cycle
@@ -173,8 +181,9 @@ overlapping cycles. A heartbeat row (`worker_status`) shows whether the worker i
 `app/ingestion/orchestration.py::orchestrate_cycle`:
 
 1. acquire the lease;
-2. for each enabled source: fetch (RSS via `feedparser`, HTML via `httpx` + BeautifulSoup, ONE
-   via its public JSON) → sport-section filter → URL dedup → classify → insert;
+2. for each enabled source: fetch (RSS via `feedparser`; Sport5 via its Google News sitemaps plus
+   card subtitles, with `httpx` + BeautifulSoup; ONE via its public JSON) → sport-section filter →
+   URL dedup → classify → insert;
 3. compute story anchors and update clusters;
 4. plan notifications per story, then dispatch them through an outbox;
 5. sync game results and box scores, each competition from its routed provider (see
@@ -196,8 +205,8 @@ entity, `event_type=news`). A wrong fact reaches the feed as truth; a missing on
 flowchart TD
     I["Title · subtitle · URL · source"] --> R["1. Rules classifier<br/>(always runs)"]
     R --> GT{"2. LLM gate<br/>are the rules unsure?"}
-    GT -->|"no (~62%)"| N["5. Normalize<br/>league ↔ sport · club enrichment"]
-    GT -->|"yes (~38%)"| LLM["3. LLM proposal<br/>strict JSON, closed enums"]
+    GT -->|"no (~60%)"| N["5. Normalize<br/>league ↔ sport · club enrichment"]
+    GT -->|"yes (~40%)"| LLM["3. LLM proposal<br/>strict JSON, closed enums"]
     LLM -->|"failed / confidence < 0.65"| N
     LLM --> M["4. Merge guardrails<br/>rules evidence vetoes the LLM"]
     M --> N
@@ -232,8 +241,8 @@ provider is configured, and only while the per-run circuit breaker is closed. It
 keyword matches a resolved league, when a source hint agrees and there is already context, when
 the result is strong (league plus confidence ≥ 0.80, or entity plus a specific event plus
 confidence ≥ 0.75), and for generic `news` (a probe showed the LLM changed 0 of 16 of those).
-Every decision records its reason. About 38% of the articles the gate sees are sent to the LLM,
-most of them because the rules could not tell the sport.
+Every decision records its reason. About 40% of the stored articles were sent to the LLM, most of
+them because the rules could not tell the sport.
 
 **3. LLM proposal** (`classification/prompt.py`, `providers.py`). Title and subtitle go in; a
 strict JSON object comes out, with closed enums for sport, league and event type, at temperature 0.
@@ -288,14 +297,16 @@ afterwards only through reviewed, backed-up correction scripts, after an in-memo
 whole corpus. Full contracts: [ARTICLE_FACTS](docs/ARTICLE_FACTS.md),
 [LLM_CLASSIFICATION](docs/LLM_CLASSIFICATION.md), [RSS_QUALITY_GUARDRAILS](docs/RSS_QUALITY_GUARDRAILS.md).
 
-Of the 7,261 stored articles, 62% were classified by rules alone and 22% with the LLM involved.
-Another 14% fell back to rules after an LLM failure (478 of them in July, 216 in October and 166
-so far in November) and 2% on low LLM confidence; each run counts these so an outage's cost is
+Of the 13,493 stored articles (to 2026-12-12), 60% were classified by rules alone and 28% with the
+LLM involved. Another 9% fell back to rules after an LLM failure (478 of them in July, 216 in
+October, 284 in November and 114 in the first twelve days of December; the recent ones are mostly
+Groq rate limits on a cycle's first burst) and 3% on low LLM confidence; each run counts these so an outage's cost is
 visible.
 
 **Taxonomy** (`app/taxonomy/`) is the single source of entity truth: 117 entities (79 teams,
 31 players, 2 coaches, 5 executives) and 23 competitions. Bare family names like `מכבי` or `הפועל`
-never resolve to a club on their own.
+never resolve to a club on their own. Teams also carry their colours, a short code and verified
+jersey numbers, which the feed uses for its team mark.
 
 ### Relevance: Preference V2
 
@@ -333,6 +344,8 @@ its own. On top of that:
 
 - one slot per source per story;
 - `analysis` and `interview` are never clustered;
+- a live-ticker report is recognized by the title's live position alone, so live in-game score
+  updates stay out of every feed;
 - clustering never changes an article's score. Collapse happens *after* per-user scoring: a card's
   decision is the highest decision among the members **that user can see**, and hidden members
   never appear.
@@ -355,9 +368,9 @@ five outlets report it.
 
 | | |
 |---|---|
-| Backend | ~35k lines of Python in `backend/app/`, **4,534 pytest tests** |
-| Frontend | ~19k lines in `frontend/src/`, 1,052 Vitest tests, ESLint + TypeScript checks |
-| CI | `checks.yml` (backend + frontend on every PR) · `images.yml` (Docker images, compose smoke test, backup/restore, deploy and Postgres rehearsals) · `devcontainer.yml` · `lock-refresh.yml` (hash-pinned `requirements.lock`) · `publish-images.yml` |
+| Backend | ~36k lines of Python in `backend/app/`, **4,631 pytest tests** |
+| Frontend | ~17k lines of JS/JSX in `frontend/src/` (without tests and the design lab), **1,083 Vitest tests**, ESLint + TypeScript checks on JS |
+| CI | `checks.yml` (backend + frontend on every PR) · `images.yml` (Docker images, compose smoke test, backup/restore, deploy, host bootstrap and Postgres rehearsals) · `devcontainer.yml` · `lock-refresh.yml` (hash-pinned `requirements.lock`) · `publish-images.yml` |
 
 ### Design decisions
 
@@ -368,7 +381,7 @@ five outlets report it.
 | Facts separate from decisions | One classification serves every user, and a relevance change never needs re-classification |
 | Push only from explicit rules | Push loses its meaning if a score can trigger it. Guy's profile has 6 `always_push` rules in total |
 | No embeddings for clustering | Every merge is explainable, and a wrong merge can be traced to one anchor |
-| SQLite | One machine, one writer process, WAL for concurrent reads. Postgres is prepared for hosting |
+| SQLite | One machine, one writer process, WAL for concurrent reads. The hosted stack keeps SQLite; Postgres is only CI-rehearsed groundwork |
 
 ## How quality is measured
 
@@ -376,8 +389,11 @@ Unit tests prove the engine does what it was told. **Owner ratings** prove wheth
 right thing:
 
 - **Census gate.** 804 articles, each rated by the owner. The engine must not regress. Baseline
-  for Guy (2026-11-01): shown precision 95.9%, feed-or-higher recall 73.9%. On the 2026-11-18
-  snapshot: 95.8% and 72.5%. The Deni profile must not drift (0 flips on 2026-11-18).
+  for Guy (2026-11-01): shown precision 95.9%, feed-or-higher recall 73.9%. On the 2026-12-12
+  snapshot: 95.8% and 72.5%, the same as on 2026-11-18. **The gate fails** on recall and on one
+  extra two-notch disagreement ([#583](https://github.com/Guy-Navon/signal-sports/issues/583)).
+  Push on the census rows: 1 of 2 pushes was rated push, and 1 of 7 rated pushes is pushed. The
+  Deni profile must not drift (0 flips).
 - **N05 gate.** 282 ratings on a frozen July corpus: Guy shown precision 98.3%, push 7/7.
 - **Census #3.** 300 articles from November, rated blind, with a sealed held-out half.
 - Rerun diffs of the whole corpus, in memory, before any classifier change.
@@ -392,10 +408,11 @@ disagreements are treated as rating noise.
 | Frontend | React 18, Vite 6, Tailwind, TanStack Query, framer-motion. Hebrew/RTL UI with a separate ops console |
 | Backend | FastAPI, Python 3.13, SQLAlchemy 2.0 on SQLite (WAL) |
 | Worker | Scheduled ingestion cycles behind a single-flight lease |
-| Classification | Rules first, then an optional LLM (an OpenAI-compatible API or local Ollama) behind guardrails |
-| Results | Per-competition routing: ESPN (NBA), the EuroLeague's official feed (EuroLeague, EuroCup), Ligat Winner (Israeli basketball and cups), football.co.il (Israeli Premier League); TheSportsDB for everything else and as the fallback when a route goes stale |
-| Push | Telegram Bot API |
-| Packaging | Docker images and Compose for hosting (CI-rehearsed, not deployed) |
+| Classification | Rules first, then an optional LLM behind guardrails: `openai_compat` (Groq `gpt-oss-20b` in production), Ollama, Gemini or `disabled` |
+| Results | Per-competition routing: ESPN (NBA), the EuroLeague's official feed (EuroLeague, EuroCup), Ligat Winner (Israeli basketball and cups), Bamboo (Israeli Premier League); TheSportsDB for everything else and as the fallback when a route goes stale |
+| Push | Telegram Bot API (delivery off) |
+| Packaging | Public Docker images on GHCR and a Compose stack; first deployed to a VPS on 2026-12-11 (empty DB) |
+| Public demo | Static, read-only export on Firebase Hosting |
 
 ## What's inside
 
@@ -409,7 +426,7 @@ and turn each kind of news (transfers, injuries, results, interviews) up or down
 calibration and feedback learned is listed separately, so it is always clear where a preference
 came from.
 
-<img src="docs/assets/readme/preferences-2026-11.png" alt="Preferences page: followed competitions per sport (basketball, football, tennis)">
+<img src="docs/assets/readme/preferences-2026-12.png" alt="Preferences page, the what-I-follow tab: players picked for the results page, then a search for teams, leagues and players">
 
 </td>
 <td width="50%" valign="top">
@@ -418,7 +435,7 @@ came from.
 Only games of the teams and leagues you follow, with no general scoreboard: your teams' latest
 games first, then scores by day, tonight's schedule, and stat lines for the players you pick.
 
-<img src="docs/assets/readme/results-2026-11.png" alt="Results page: the followed teams' latest games, then real NBA and EuroLeague scores by day">
+<img src="docs/assets/readme/results-2026-12.png" alt="Results page: the followed teams' latest games, then real scores by day">
 
 </td>
 </tr>
@@ -429,32 +446,34 @@ games first, then scores by day, tonight's schedule, and stat lines for the play
 Every article, including the hidden ones, with the full decision path, so a wrong decision is
 easy to spot.
 
-<img src="docs/assets/readme/debug-2026-11.png" alt="Debug panel viewing as Guy: every article in the corpus by decision tier">
+<img src="docs/assets/readme/debug-2026-12.png" alt="Debug panel viewing as Guy: every article in the corpus by decision tier">
 
 </td>
 <td width="38%" valign="top">
 
 ### 📱 Built for the phone
-The same feed at a 390 px phone width. The owner opens it over Tailscale.
+The same feed at a 390 px phone width. Each story row carries a team mark (the club's colours
+and a jersey, no logos). The owner opens it over Tailscale.
 
-<img src="docs/assets/readme/feed-mobile-2026-11.png" alt="The feed on a phone-sized screen" width="260">
+<img src="docs/assets/readme/feed-mobile-2026-12.png" alt="The feed on a phone-sized screen" width="260">
 
 </td>
 </tr>
 </table>
 
-All screenshots show real data. They were taken on 2026-11-18 from a read-only snapshot of the live
-database.
+All screenshots show real data. They were taken on 2026-12-13 from a copy of the live database, with
+Telegram and outbound network off.
 
 **Also:** onboarding (interest picker plus calibration), feedback learning, a private Telegram push
-pilot, accounts with email verification and Google sign-in, and an ops console for sources,
-ingestion runs, LLM QA and profile comparison.
+pilot (off), accounts with email verification, password reset and Google sign-in, an ops console
+for sources, ingestion runs, LLM QA and profile comparison, and a
+[public read-only demo](https://signal-sports-demo.web.app) of Guy's feed and scores.
 
 ## Repository structure
 
 ```
 signal-sports/
-├── frontend/        React + Vite + Tailwind (Hebrew/RTL product UI + ops console)
+├── frontend/        React + Vite + Tailwind (Hebrew/RTL product UI, ops console, public demo entry)
 ├── backend/
 │   ├── app/
 │   │   ├── ingestion/       sources, adapters, rules classifier, cycle orchestration
@@ -466,10 +485,10 @@ signal-sports/
 │   │   ├── results/         results providers, routing, box-score sync
 │   │   ├── qa/              gate logic shared by CI and the local corpus tools
 │   │   └── worker.py        the scheduler process
-│   ├── scripts/     corpus tools: gates, census, rerun diff, reviewed correction scripts
+│   ├── scripts/     corpus tools: gates, census, rerun diff, demo export, reviewed correction scripts
 │   └── tests/
-├── deploy/          hosted-stack Compose, deploy/backup/restore scripts (CI-rehearsed)
-├── scripts/         worker.ps1 (start/stop/status), check.ps1, preview.ps1
+├── deploy/          hosted-stack Compose, host bootstrap, deploy/backup/restore scripts
+├── scripts/         worker.ps1 (start/stop/status), check.ps1, preview.ps1, demo-publish.ps1
 ├── docs/            contracts, current state, QA evidence
 └── .claude/skills/  Claude Code project workflows
 ```
@@ -486,7 +505,7 @@ python -m venv .venv
 powershell -File scripts\worker.ps1            # starts it; -Status / -Stop
 
 # frontend (from frontend/)
-npm install
+npm ci
 npm run dev                                                 # http://localhost:5173
 ```
 
@@ -502,13 +521,24 @@ Details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/R
 
 ## Status and limitations
 
-- **Runs on the owner's Windows PC.** The worker is live and ingests every 5 minutes. Moving to a
-  host is the top priority: the repository side is ready and CI-rehearsed
-  ([DEPLOYMENT.md](docs/DEPLOYMENT.md)), and the host choice is open
-  ([HOSTING_PLAN.md](docs/HOSTING_PLAN.md)).
+As of 2026-12-13:
+
+- **Runs on the owner's Windows PC.** The worker ingests every 5 minutes. It stopped on
+  2026-12-12 and was restarted on 2026-12-13; nothing restarts it automatically yet.
+- **Moving to a host has started.** A small VPS is bootstrapped, SSH is reachable only over
+  Tailscale, and the first deploy ran on 2026-12-11 with an empty database and the LLM off
+  ([DEPLOYMENT.md](docs/DEPLOYMENT.md), [#268](https://github.com/Guy-Navon/signal-sports/issues/268)).
+  Secrets, encrypted backups and the move of the real database
+  ([#269](https://github.com/Guy-Navon/signal-sports/issues/269)) are still to do.
 - **The hosted beta will be private.** Sign-up will need the owner's approval.
-- **Telegram push is off** since 2026-09-13. The last real push was on 2026-07-24.
-- **Real usage is close to zero**, so the feedback-learning loop has never run on real usage.
+- **The public demo** ([signal-sports-demo.web.app](https://signal-sports-demo.web.app)) is
+  read-only. Its hourly republish was turned off on 2026-12-11, so it shows its last snapshot.
+- **Telegram push is off** since 2026-09-13. The last real push was on 2026-07-24. Push precision
+  must be fixed before it comes back ([#618](https://github.com/Guy-Navon/signal-sports/issues/618)).
+- **Real usage is close to zero**: 6 accounts and 9 feedback events ever, the last on 2026-10-26.
+  The feedback-learning loop has never run on real usage.
+- **The census gate is red** since 2026-11-18 (feed-or-higher recall 72.5% against a 73.9%
+  baseline, [#583](https://github.com/Guy-Navon/signal-sports/issues/583)).
 - **Recall gap:** stories that name no registered team or person are often hidden. Outside
   Maccabi and Hapoel Tel Aviv, Israeli-league players and coaches are not in the taxonomy yet.
 - **Hebrew only.** English sources (Eurohoops, Sportando) and title translation are post-MVP.
@@ -518,11 +548,12 @@ Details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/R
 Start here (cold start, no history needed):
 
 - [docs/CURRENT_PROJECT_STATE.md](docs/CURRENT_PROJECT_STATE.md): **the authoritative current
-  state**. Architecture, open work, how to run, a handoff prompt and a doc map.
+  state**. Status at a glance, architecture, production config, open work and how to run.
 - [docs/RELEVANCE_CONTRACT.md](docs/RELEVANCE_CONTRACT.md): the umbrella contract (pipeline map,
   decision semantics, architecture invariants, quality gate).
 - [CLAUDE.md](CLAUDE.md) and [docs/PRODUCT_UNDERSTANDING.md](docs/PRODUCT_UNDERSTANDING.md):
-  product intent and vision.
+  product intent and vision. [AGENTS.md](AGENTS.md): the branch-and-PR delivery workflow.
+- [docs/README.md](docs/README.md): the index of every active and archived doc.
 
 <details>
 <summary><b>Layer contracts</b></summary>
@@ -543,8 +574,8 @@ Start here (cold start, no history needed):
 </details>
 
 **Evidence:** [docs/qa/](docs/qa/) holds the census and N05 ground truth, gate baselines and their
-data files. [docs/audits/2026-09-05.md](docs/audits/2026-09-05.md) is the September repository
-audit snapshot.
+data files. [AUDIT_REPORT.md](AUDIT_REPORT.md) is the latest repository audit (2026-11-17);
+[docs/audits/2026-09-05.md](docs/audits/2026-09-05.md) is the September one.
 
 ---
 

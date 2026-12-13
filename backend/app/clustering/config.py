@@ -143,6 +143,10 @@ class ClusteringConfig:
 
     tier_c_jaccard_min: float = 0.35
     tier_c_min_rare_tokens: int = 2
+    # The honour/ranking rescue (tier H) rests on weak lexical evidence, so it needs the
+    # reports to be close in time: one announcement is published by every outlet within hours.
+    # Whole-corpus review 2026-12-13: true pairs <= 3.6 h apart, false pairs >= 12 h.
+    honour_rescue_max_hours: float = 6.0
 
     # ── Coherence guards (docs/CLUSTERING.md §7.4) ───────────────────────────
     # A late member must match the representative OR at least this many existing

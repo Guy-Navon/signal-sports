@@ -1398,6 +1398,20 @@ Tests: `tests/test_trade_push_618.py`.
 
 ---
 
+## 28. "לניצחונות" Is Not a Result (2026-12-13)
+
+The result verb "ניצח" was a substring match, so "תרומה לניצחונות" (contribution to wins) in a
+subtitle made ynet's ranking piece about Deni Avdija and Damian Lillard a `match_result`, and the
+event-state gate kept it from Sport5's `news` report of the same ranking. Now the verb does not
+match inside "לניצחונות" only. A broader exclusion (every plural "ניצחונות", or every noun form)
+moved 134 events in a rules-only corpus rerun, many of them real results whose only verb-class
+evidence was that noun ("רשמו ניצחון 3 ברצף", "1:1 מאכזב לטוטנהאם" with "ניצחונות" in the
+subtitle). The narrow form moves exactly 3 of 13,676 rows (the ranking piece, a Maccabi Haifa
+tactics column, a Messi interview), all correct; census metrics unchanged. The stored ranking row
+is corrected by `scripts/apply_to_wins_row.py`. Tests: `tests/test_ranking_duplicates.py`.
+
+---
+
 ## Where open classification work is tracked
 
 This file is a changelog of shipped rules. Open gaps live in GitHub issues and in the

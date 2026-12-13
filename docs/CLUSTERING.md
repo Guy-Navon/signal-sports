@@ -1,5 +1,20 @@
 # Story Clustering — v1 Contract
 
+**2026-12-13 (later) - Tier H covers rankings, within 6 hours. Rule version 8.** The owner
+reported a second duplicate: "מהצמדים הטובים ב-NBA: דני אבדיה ודמיאן לילארד בטופ 8" (ynet) and
+"דירוג דני אבדיה ודמיאן לילארד בצמדים המובילים ב-NBA" (Sport5). Three changes:
+- the markers also cover a place in a ranking: דירוג, טופ, מקום, מיקום, מרוץ/מירוץ, ranking, top;
+- context words are compared without up to two one-letter prefixes ("מהצמדים" = "בצמדים");
+- the rescue needs the reports within `honour_rescue_max_hours` (6). Whole-corpus review: every
+  true pair was ≤ 3.6 h apart; the three false pairs the wider markers found were 12-22 h apart
+  (the MVP-race rise vs the next day's pundit opinion; "entered the MVP top 10" vs "entered
+  All-NBA territory").
+
+Whole-corpus scan with rule 8: 20 tier-H edges, all true: the NBA Cup selection (5 reports),
+the 2026-12-11 MVP-ladder update (4), the 2026-10-13 and 2026-11-20 ranking jumps, the 2026-12-04
+MVP top 10, and two same-hour pundit quotes. The ynet/Sport5 duo pair also needed a
+classification fix (RSS_QUALITY_GUARDRAILS §28): ynet's row was a `match_result`.
+
 **2026-12-13 - One honour, many wordings (tier H). Rule version 7.** On 2026-12-12 five outlets
 reported Deni Avdija's selection to the NBA Cup all-tournament team, each in its own words
 ("בנבחרת גביע ה-NBA", "נבחר לאחד ממצטייני", "בקבוצת הטורניר", "לחמישיית הטורניר", "לחמישיית

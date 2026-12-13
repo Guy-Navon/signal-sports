@@ -247,7 +247,7 @@ def match_pair(
         headline the same registered person, both carry a selection marker, and the titles
         share a context word beyond the name, the markers, "NBA" and period words.
         """
-        if a.event_type != "news":
+        if a.event_type != "news" or delta > cfg.honour_rescue_max_hours:
             return ()
         persons = title_person_subjects(a.story_anchors, b.story_anchors)
         if not persons or not (honour_title(a.title) and honour_title(b.title)):

@@ -720,6 +720,32 @@ _RESULT_SIGNAL = _RESULT_VERB + (
     phrase("מנצח"),      # present-tense win forms (מנצח/מנצחת/מנצחים)
     regex(r"\d+[:-]\d+"),  # an explicit score ("2:2", "4-1") is a result signal
 )
+# A TITLE that reports a game's outcome (2026-12-13, clustering's same-game rule): a result
+# verb, a win/loss noun or a scoreline, plus the elimination/stoppage verbs headlines use.
+_TITLE_RESULT_EXTRA = (
+    phrase("הודחה"), phrase("הודחו"), phrase("הודח"), phrase("נעצרה"), phrase("נעצרו"),
+    phrase("נוצחה"), phrase("נוצחו"), phrase("תבוסה"), phrase("תבוסת"), phrase("גברה"),
+    phrase("גברו"), phrase("גבר"),
+)
+
+
+# A quotation in a headline: an opening mark at the start or after a space/colon, a closing mark
+# before a space, punctuation or the end. Gershayim inside a word (ת"א, ב"ש) never open one.
+_HEADLINE_QUOTE = re.compile(r'(?:^|(?<=[\s:]))["״“”][^"״“”]*["״“”](?=[\s,.:;!?\-]|$)')
+# "למרות ההפסד / הניצחון" (despite the loss) is background to a reaction, not a report.
+_CONCESSIVE_RESULT = re.compile(r"למרות\s+ה(?:הפסד|ניצחון|תבוסה)\S*")
+
+
+def title_reports_result(title: str) -> bool:
+    """True when a headline reports a game's outcome (not a reaction, quote or preview).
+
+    Result words inside a quotation ("נהנו להביס את דני אבדיה") or in a concessive clause
+    ("למרות ההפסד, בפורטלנד מחמיאים") do not count: those headlines react to the game.
+    """
+    text = _CONCESSIVE_RESULT.sub(" ", _HEADLINE_QUOTE.sub(" ", (title or "").lower()))
+    return _has_any(text, _RESULT_SIGNAL + _TITLE_RESULT_EXTRA)
+
+
 _SCORE_OR_RESULT_CONTEXT = (
     phrase("תוצאה"), phrase("ניצחון"), phrase("הפסד"), phrase("result"),
     phrase("score"), phrase("victory"),

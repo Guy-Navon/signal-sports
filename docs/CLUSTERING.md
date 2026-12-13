@@ -1,5 +1,28 @@
 # Story Clustering — v1 Contract
 
+**2026-12-13 (evening) - Two reports of the same game are one story (tier G). Rule version 9.**
+The owner reported three cards for Portland's loss to Atlanta (Israel Hayom, ynet, ONE). Two
+general causes, both fixed for every game:
+- **Reversal markers are for deals, not games.** "פורטלנד קרסה והפסידה" read as an outcome
+  reversal (#142), so the Israel Hayom report was refused as a material update. Result states
+  (`match_result`, `playoff_result`, `regular_season_result`, `early_round_result`,
+  `finals_result`, `title_win`, `grand_slam_winner`) no longer read the markers.
+- **A result is identified by its match (#124)**, yet two reports of one game needed heavy word
+  overlap (jaccard 0.12-0.22 here). Tier G rescues a pair, after every lexical tier and the other
+  rescues fail, when all hold: the same result state; **exactly** the same two canonical clubs on
+  both sides (facts and anchors, subtitle included: a third club means a round-up or another
+  angle); each title names one of them and no other club; no title headlines a registered player
+  of another club; **both titles report the result** (a result verb, a win/loss noun or a
+  scoreline, outside quotations and outside "למרות ההפסד"); and two title scorelines agree.
+
+Whole-corpus scan (2,556 result rows, every cross-source same-state pair within 12 h): 48 new
+edges, every one reviewed as the same game reported twice (Portland's games, Brooklyn's,
+Maccabi/Hapoel Tel Aviv, Beitar, Galil Elyon). The guards came from that review: before them the
+rule also joined reactions ("שחקני סן אנטוניו 'נהנו להביס את דני אבדיה'"), a coach-status story,
+a pre-game lineup piece and round-ups ("וומבי קיבל מנוחה... דונצ'יץ' שוב כיכב"). Lifting the
+reversal markers for results opened 3 more edges, all the same game. Tests:
+`tests/test_same_game_duplicates.py`.
+
 **2026-12-13 (later) - Tier H covers rankings, within 6 hours. Rule version 8.** The owner
 reported a second duplicate: "מהצמדים הטובים ב-NBA: דני אבדיה ודמיאן לילארד בטופ 8" (ynet) and
 "דירוג דני אבדיה ודמיאן לילארד בצמדים המובילים ב-NBA" (Sport5). Three changes:

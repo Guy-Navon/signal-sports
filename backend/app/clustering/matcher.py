@@ -27,7 +27,7 @@ from app.clustering.anchor_enrichment import (
     story_tokens_beyond_clubs,
     title_person_subjects,
 )
-from app.clustering.claims import claims_compatible, honour_context, honour_title
+from app.clustering.claims import claims_compatible, honour_context, honour_title, same_game
 from app.clustering.config import ClusteringConfig
 from app.clustering.contract import ClusterInput, MatchEdge, RejectionReason
 from app.clustering.event_states import (
@@ -67,6 +67,8 @@ TIER_C = "C"
 TIER_ANCHOR = "N"
 #: A person selected for an honour, reported in different words (news only, 2026-12-13).
 TIER_HONOUR = "H"
+#: Two reports of the same game: same result state, same pair of clubs (2026-12-13).
+TIER_GAME = "G"
 
 #: The states where a NAMED anchor identifies the story (#124 manual review).
 #: A person/club anchor is the story's subject in the transfer cycle and personal
@@ -262,7 +264,10 @@ def match_pair(
         if anchors:
             return anchors, TIER_ANCHOR
         honour = honour_rescue()
-        return (honour, TIER_HONOUR) if honour else ((), "")
+        if honour:
+            return honour, TIER_HONOUR
+        game = same_game(a, b)
+        return (game, TIER_GAME) if game else ((), "")
 
     jac = jaccard(tokens_a, tokens_b)
     if jac < jac_min:

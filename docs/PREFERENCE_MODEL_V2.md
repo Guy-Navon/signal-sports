@@ -34,6 +34,11 @@ analysis is reproducible with `scripts/census_calibration_fit.py` (read-only; `-
 a proposed change on both halves).
 [Census review and method](qa/CENSUS_2026-10.md).
 
+**2026-12-13 - Trade push evidence (#618).** With attention present, `major_trade` and
+`star_trade` overrides also need `attention.development == "completed_trade"` and, for
+team/player scopes, the target in `attention.subject_entity_ids` (a person named only after
+"של" is not a subject). Stored trade rows carry `other_event` and so do not push.
+
 **2026-09-11 - Additional push evidence (#192).** Step 8 remains the only path
 to push. When `classification_trace.attention` is present, signing,
 major_signing, negotiation and injury overrides additionally require a current

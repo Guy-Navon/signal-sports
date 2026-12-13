@@ -163,6 +163,13 @@ _CORPORATE_DEAL = (
     ),
 )
 
+# An agreement the CLUB signed ("ההסכם התמוה שעליו חתמה מכבי", #618) is not a person's
+# signing: the relative clause "(ה)הסכם ... שעליו חתמה/חתמו" names the agreement as what
+# was signed. A player's "חתם על הסכם" (masculine, no relative clause) is untouched.
+_CLUB_AGREEMENT = (
+    regex(r"(?<![א-ת])ה?הסכם(?![א-ת])[^.|:;!?]{0,25}(?<![א-ת])ש?עליו\s+חתמ(?:ה|ו)(?![א-ת])"),
+)
+
 _RELEASE_COMPLETE = (
     phrase("שוחרר"), phrase("שוחררה"), phrase("שוחררו"),
     phrase("שחררה את"), phrase("שחרר את"),
@@ -853,7 +860,7 @@ EVENT_EVIDENCE_RULES: dict[str, EventEvidenceRule] = {
     ),
     "signing": EventEvidenceRule(
         required_any=(_SIGNING_COMPLETE,),
-        blockers=_NEGOTIATION + _CANDIDATE + _RELEASE_COMPLETE + _CORPORATE_DEAL,
+        blockers=_NEGOTIATION + _CANDIDATE + _RELEASE_COMPLETE + _CORPORATE_DEAL + _CLUB_AGREEMENT,
         confirmed_any=(
             phrase("חתם"), phrase("חתמה"), phrase("חתמו"),
             phrase("signed"), phrase("הצטרף"), phrase("הצטרפה"),

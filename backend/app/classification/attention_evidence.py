@@ -53,6 +53,41 @@ def _with_linked_people(subjects: list, entity_ids: list, title: str) -> list:
     return out
 
 
+# #618: a trade is a push-worthy development only when the TITLE reports it done. The
+# subtitle is background ("...השלימו מהלך גדול" under someone else's trade headline).
+_TRADE_DONE = (
+    r"(?<![א-ת])(?:נסחר|נסחרה|נסחרו|הועבר|הועברה|הועברו|העביר|העבירה|העבירו|"
+    r"נשלח|נשלחה|נשלחו|השלים|השלימה|השלימו|הושלם|הושלמה|"
+    r"עובר|עוברת|עוברים|עבר|עברה|עברו)(?![א-ת])"
+    r"|\b(?:traded|acquired|completed|sent to)\b"
+)
+# Plans, offers, rumours and questions are not a completed trade.
+_TRADE_SPECULATION = (
+    r"\?|(?<![א-ת])(?:דיווח|עשוי|עשויה|עשויים|עלול|עלולה|יכול|יכולה|אפשרי|אפשרית|"
+    r"בדרך|מגעים|תציע|מציעה|שוקלת|שוקל|מתעניינת|תעביר|יעבור|תעבור|שיאחד|שישלח|נגנז|תקוע)"
+    r"(?![א-ת])|\b(?:could|might|may|rumou?r|reportedly|talks|considering)\b"
+)
+# "חברו של X", "עתידו של X": the person is named as someone's relation, not as the
+# player who is traded.
+_RELATION_OF = r"(?<![א-ת])של\s+$"
+
+
+def _named_as_relation_only(entity, title: str) -> bool:
+    """True when every title mention of ``entity`` directly follows "של" ("of").
+
+    Longer aliases claim their span first, so "אבדיה" inside "של דני אבדיה" goes with
+    the full name's slot (as in ``_named_only_as_opponent``).
+    """
+    found = False
+    for alias in sorted((a.lower() for a in entity.aliases), key=len, reverse=True):
+        for match in re.finditer(rf"(?<![\wא-ת]){re.escape(alias)}(?![\wא-ת])", title):
+            found = True
+            if not re.search(_RELATION_OF, title[:match.start()]):
+                return False
+            title = title[:match.start()] + " " * len(alias) + title[match.end():]
+    return found
+
+
 def attention_evidence(title: str, subtitle: str, event_type: str, entity_ids: list[str]) -> dict:
     title, subtitle = title.lower(), (subtitle or "").lower()
     # A transaction involving an ex-club or rejected destination is not a new
@@ -94,6 +129,15 @@ def attention_evidence(title: str, subtitle: str, event_type: str, entity_ids: l
         # #410: an injury story about the opponent of a followed team is not its injury.
         subjects = [eid for eid in subjects
                     if not _named_only_as_opponent(ENTITIES[eid], title)]
+    elif event_type in {"major_trade", "star_trade"}:
+        # #618: only a trade the title reports as done, with the followed person as a
+        # traded party rather than "his friend" or "his future".
+        if re.search(_TRADE_SPECULATION, title):
+            development = "speculative_trade"
+        elif re.search(_TRADE_DONE, title):
+            development = "completed_trade"
+        subjects = [eid for eid in subjects
+                    if not _named_as_relation_only(ENTITIES[eid], title)]
     else:
         # This policy narrows the noisy transfer/injury rules only. Other
         # event types still face their own semantic and override contracts.

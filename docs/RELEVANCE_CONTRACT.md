@@ -1,5 +1,15 @@
 # Relevance Contract — Decision-Level Semantics (issue #35)
 
+**2026-12-13 - Trade pushes need a completed trade of the followed subject (#618).** The
+severity gate now covers `major_trade` and `star_trade`: the attention evidence must say
+`completed_trade` (a completion verb in the title, no speculation marker) and, for a player or
+team rule, the target must be a title subject that is not named only as someone's relation
+("חברו של X", "עתידו של X"). Rows stored before #618 carry `other_event` for trades, so they
+keep their tier and lose only the push. Real-corpus diff (13,636 rows, stored facts): 6 Deni
+trade-rule pushes per profile became `high_feed`, nothing else moved; Guy push 20 → 14, Deni
+7 → 1. Census gate: push precision 1/2 → 1/1; the Deni canary drifted on one row
+(`rss_37f34e9d8011c8634d08`, push → high_feed, owner rated low), accepted.
+
 **2026-09-11 - Feed-quality changes (#191/#192).** Explicit transfer/injury
 push overrides now require factual attention evidence on newly ingested or
 reviewed rows: current agreement/completion, imminent renewal, or current injury,
@@ -152,6 +162,9 @@ Measured against human ratings:
   the remaining failure is push **recall**. Of 8 owner-rated pushes the engine pushed 1, and 6
   of the 8 were Maccabi institutional stories. `club_governance` (#229) raised this to 2/8 on
   the census rerun.
+- **2026-12-13, 30 days of live data** (#618): all 5 scored pushes were wrong, 4 of them from
+  the Deni `major_trade` rule firing on other players' trades, retrospectives and speculation.
+  Trade events joined the severity gate (`completed_trade` + title subject).
 
 Push volume and push precision are both gated (see below). Volume may not rise without a
 precision gain.

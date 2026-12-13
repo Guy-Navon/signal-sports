@@ -420,10 +420,12 @@ def _score_v2(
                 attention = (article.classification_trace or {}).get("attention")
                 if attention is not None and article.event_type in {
                     "signing", "major_signing", "negotiation", "injury", "club_governance",
+                    "major_trade", "star_trade",  # #618
                 }:
                     if attention.get("development") not in {
                         "agreement_or_completion", "imminent_renewal", "current_injury",
                         "concrete_step",  # club_governance (#229)
+                        "completed_trade",  # major_trade / star_trade (#618)
                     } or (
                         rule.scope in {"team", "player"}
                         and rule.target_id not in attention.get("subject_entity_ids", [])

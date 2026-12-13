@@ -1374,6 +1374,30 @@ The Maccabi Tel Aviv vs Olympiacos final, "כמה חבל: מכבי נכנעה ל
   opponent in the title.
 - Stored rows keep their facts until a backfill.
 
+## 27. A Trade Is Done Only When the Title Says So, and an Agreement the Club Signed Is Not a Signing (#618, 2026-12-13)
+
+**Trades.** `attention_evidence` now evaluates `major_trade` and `star_trade`. A question mark or a
+speculation word in the title (דיווח, עשוי, עלול, יכול, אפשרי, בדרך, מגעים, תציע, שוקל(ת), תעביר,
+יעבור, שיאחד, נגנז, תקוע; could, might, may, rumour, reportedly, talks, considering) gives
+`speculative_trade`. Otherwise a completion verb in the title (נסחר, הועבר, העביר(ה), נשלח, השלים,
+הושלם, עובר, עבר; traded, acquired, completed, sent to) gives `completed_trade`. The subtitle is
+background and is not read: "השלימו מהלך גדול" under "טרייד ענק ב-NBA: חברו של דני אבדיה ישחק..."
+is someone else's trade. A person whose every title mention directly follows "של" ("חברו של דני
+אבדיה", "עתידו של דני אבדיה") is not a subject (`_named_as_relation_only`; longer aliases claim
+their span first). The push gate reads both (see RELEVANCE_CONTRACT).
+
+**Club agreements.** `signing` has one more blocker: "(ה)הסכם ... שעליו חתמה/חתמו" names an
+agreement the club signed ("ההסכם התמוה שעליו חתמה מכבי ת\"א", a venue deal in Cyprus). A player's
+"חתם" is untouched. Rules-only rerun of the whole corpus (13,645 rows): exactly that row changes
+event (signing → news; Guy push → feed); sport, competition and entities move on no row.
+
+Stored rows keep their facts. The venue row stays `signing` until an id-listed correction; the
+trade rows need none, because their stored `other_event` already fails the new gate.
+
+Tests: `tests/test_trade_push_618.py`.
+
+---
+
 ## Where open classification work is tracked
 
 This file is a changelog of shipped rules. Open gaps live in GitHub issues and in the

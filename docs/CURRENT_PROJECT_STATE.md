@@ -1,6 +1,6 @@
 # Signal Sports — Current Project State
 
-**Verified 2026-11-17** against `main` (`860c9ac`), the running worker, the live corpus (read
+**Verified 2026-12-13** against `main` (`f487933`), the running worker, the live corpus (read
 only) and GitHub issues. This is the cold-start orientation for an agent or human with no
 conversation history. It states what is true now and points to the contract docs for detail; it
 does not repeat them. Product intent and working rules are in [../CLAUDE.md](../CLAUDE.md); the
@@ -15,20 +15,20 @@ Runtime facts below carry their verification date. Re-check before relying on th
 
 ## 0. Status at a glance
 
-| Area | State (verified 2026-11-17) |
+| Area | State (verified 2026-12-13) |
 |---|---|
-| Where it runs | **The owner's Windows PC**, `DEPLOY_ENV=local`. Phone access over Tailscale Serve ([MOBILE_REMOTE_ACCESS.md](MOBILE_REMOTE_ACCESS.md)). The hosted stack (`deploy/`) is built and CI-rehearsed but runs nowhere ([DEPLOYMENT.md](DEPLOYMENT.md)) |
-| Worker | **Running** since 2026-11-15 22:47 (local time), 5-minute cycles succeeding |
-| API + Vite | **Not running** at the check (ports 8000/5173 closed), so the authenticated app is unreachable until started. Nothing starts them at boot |
-| Public demo | **Live** at signal-sports-demo.web.app (since 2026-11-11). It shows guy's feed and a scores-only results page with box scores, read-only, republished hourly by the Windows task `SignalSportsDemoPublish` ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
-| Consumer UI | Milestone 15 "Signal UI" is **on `main`** (PR #551, merged 2026-11-15). Later results/demo features #557–#566 merged 2026-11-16 |
-| LLM | `CLASSIFICATION_PROVIDER=openai_compat`, Groq `openai/gpt-oss-20b` since 2026-10-25 — an interim choice ([qa/LLM_BAKEOFF_2026-10-25.md](qa/LLM_BAKEOFF_2026-10-25.md)). The formal evaluation and switch (#262) is still open. Ollama is no longer the production classifier; `scripts/worker.ps1` still starts it if installed, which is harmless |
-| Sources | Walla, Israel Hayom, Ynet, Sport5 (override on), ONE (override on since 2026-11-01). English sources off |
-| Corpus | 6,955 RSS articles, 2026-07-10 → today. `protected_articles` holds 1,549 rated/correction ids (#255 backfill applied). Retention stays **off** |
-| Telegram push | **Off** since 2026-09-13 (`TELEGRAM_NOTIFICATIONS_ENABLED=false`); 21 notifications ever, the last on 2026-07-24 |
-| Real usage | 6 users, 9 feedback events ever (last 2026-10-26), last login session 2026-10-26. The learning loop has effectively no real data |
-| Feed quality | Census gate baselines (2026-11-01, stored facts): Guy shown precision 95.9%, feed+ recall 73.9%. Census #3 fit half: 90% / 74%, no demonstrated change; held-out half sealed (§9) |
-| Open milestones | 10 Live Pilot (7 open), 11 Census #3 (2), 13 Off the owner's machine (12), 15 New UI (0 open, not yet closed). M13 comes first (owner decision 2026-12-11, #427 closed) |
+| Where it runs | **The owner's Windows PC**, `DEPLOY_ENV=local`. Phone access over Tailscale Serve ([MOBILE_REMOTE_ACCESS.md](MOBILE_REMOTE_ACCESS.md)). **A hosted VPS exists** (OVHcloud VPS-1, Gravelines; #268): bootstrapped, SSH reachable only over Tailscale, first deploy of `b39b827` on an **empty DB** with the LLM off and no worker (2026-12-11). Secrets, B2 backups and the move of the real DB (#269, owner-approved step) are still to do ([DEPLOYMENT.md](DEPLOYMENT.md)) |
+| Worker | **Running** on the PC since 2026-12-13 14:27 (local time) on `f487933`. It had stopped on 2026-12-12 05:45 and was restarted 2026-12-13 05:13. Nothing restarts it automatically. Restart it **only between cycles** (lease free): a mid-cycle stop stalls ingestion ~30 min until the stale lease is taken over |
+| API + Vite | **Not running** at the check (ports 8000/5173 closed). Nothing starts them at boot |
+| Public demo | **Live** at signal-sports-demo.web.app: guy's feed and scores, read-only. The hourly Windows task `SignalSportsDemoPublish` was disabled 2026-12-11 and **re-enabled 2026-12-13** (owner request); last publish 2026-12-13 14:28 ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
+| Consumer UI | Milestone 15 "Signal UI" on `main` (PR #551); team mark on story rows (colours + jersey, #592, #600) |
+| LLM | `CLASSIFICATION_PROVIDER=openai_compat`, Groq `openai/gpt-oss-20b` since 2026-10-25, an interim choice ([qa/LLM_BAKEOFF_2026-10-25.md](qa/LLM_BAKEOFF_2026-10-25.md)); #262 open. The first cycle after a long stop hits Groq 429s (Sport5 rows fall back to rules) |
+| Sources | Walla, Israel Hayom, Ynet, Sport5 (override on; Google News sitemaps since 2026-11-30, #603), ONE (override on since 2026-11-01). English sources off |
+| Corpus | 13,818 articles, 2026-07 → today (a few earlier). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
+| Telegram push | **Off** since 2026-09-13; last real push 2026-07-24. Push precision was fixed before any re-enable (#618: trade pushes need a completed trade of the followed subject) |
+| Real usage | 6 accounts, 9 feedback events ever (last 2026-10-26). The learning loop has no real data |
+| Feed quality | Census gate on stored facts **fails** since 2026-11-18 on feed+ recall (72.5% vs 73.9%) and one extra ≥2-notch gap (#583); shown precision 95.8%; push precision 1/1 since #618. N05 passes (push 7/7) |
+| Open milestones | 10 Live Pilot (7 open), 11 Census #3 (3), 13 Off the owner's machine (10), 15 New UI (0, not closed), 16 Feed with life (7). M13 first (owner decision 2026-12-11). Open PRs: #602 and six Dependabot bumps (#609–#614) |
 
 ---
 
@@ -121,13 +121,13 @@ Only flags that differ from, or matter beyond, the defaults in `backend/.env.exa
 
 ## 4. Sources
 
-| Source | Type | Live | Articles stored (2026-11-17) |
+| Source | Type | Live | Articles stored (2026-12-13) |
 |---|---|---|---|
-| `walla_sport` | RSS | on | 2,727 |
-| `israel_hayom_sport` | RSS + `/sport/` allowlist | on | 1,496 |
-| `ynet_sport` | RSS | on | 1,219 |
-| `one_sport` | public JSON (html_scrape adapter) | on (override, 2026-11-01, #258) | 1,180 |
-| `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 516 |
+| `walla_sport` | RSS | on | 4,346 |
+| `israel_hayom_sport` | RSS + `/sport/` allowlist | on | 2,396 |
+| `ynet_sport` | RSS | on | 1,867 |
+| `one_sport` | public JSON (html_scrape adapter) | on (override, 2026-11-01, #258) | 3,316 |
+| `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 1,877 |
 | `eurohoops`, `sportando` | RSS, English | off | post-MVP, with translation |
 
 A failed RSS fetch is recorded as a failure (#365), and so is a total Sport5 outage (#603). ONE
@@ -267,7 +267,22 @@ numbered rule changelog [RSS_QUALITY_GUARDRAILS.md](RSS_QUALITY_GUARDRAILS.md).
 - **`news` with no competition** dominates false hides (census #2: 71 of 76).
 - **LLM failure with no sport** stays hidden (#409, owner decision); counted per run as
   `rules_fallback_unknown_sport`.
-- Open classification issues: #380, #381, #382, #387, #388, #401, #403, #405, #408, #418, #441.
+- Open classification issues: #380, #381, #382, #387, #388, #401, #403, #405, #408, #418, #441,
+  #619 (handball reports stored as basketball/IBL/title_win).
+
+**Story clustering (rule version 9, 2026-12-13).** Deterministic, contract
+[CLUSTERING.md](CLUSTERING.md). Besides the lexical tiers A/B/C and the person-anchor rescue (N,
+not for `news` or results), three narrow rescues now merge stories that every outlet words
+differently, each whole-corpus reviewed edge by edge before merge:
+- **tier H** (`news`): the same registered person headlined in both titles, a selection or
+  ranking marker in both (נבחר, חמישיית, מצטייני, דירוג, טופ, מקום, מרוץ…), a shared context word
+  (prefix-insensitive), within 6 h. 20 edges on the corpus, all true.
+- **tier G** (results): the same result state, exactly the same two clubs on both sides, no third
+  club or other club's player in the titles, both titles report the result (outside quotes and
+  "למרות ההפסד"), agreeing title scorelines. 48 edges, all the same game.
+- Result states no longer read the deal-reversal markers ("קרסה" in a game report).
+Live coverage is hidden from every feed (`is_live_coverage`: score tickers, titles opening "חי,"/"חי:",
+Sport5 "לחצו למעקב" links); it never reaches clustering's output.
 
 ---
 
@@ -305,20 +320,24 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 
 ---
 
-## 11. Open work (GitHub, 2026-11-17)
+## 11. Open work (GitHub, 2026-12-13)
 
-- **Owner decisions:** #426 Census #3 held-out half. Decided 2026-12-11: M13 first (#427) and
-  the hosting topology (#267: B, B2 backups, GitHub Free $0, Tailscale; provider and costs on #268).
-- **M13 Off the owner's machine:** #262 hosted-model evaluation, #263 images (built), #266
-  backups, #268 provision, #269 cutover (owner-run), #270 snapshots, #200 abuse gate, #319
-  backfill/lease coordination, #333 SMTP, #335 Google QA. Repository preparation is done and
-  CI-rehearsed ([DEPLOYMENT.md](DEPLOYMENT.md)); nothing is provisioned.
-- **M10 Live Pilot:** #22 PWA install (awaits phone check), #251 Telegram, #252 pilot report,
-  #253 14-day owner acceptance, #364 clustering over-merges, #439 ONE failure recording (Sport5 done in #603),
-  #527 link results to stories.
+- **Owner decisions:** #426 Census #3 held-out half. Decided 2026-12-11: M13 first (#427) and the
+  hosting topology (#267). Host bought 2026-12-11 (OVH VPS-1).
+- **M13 Off the owner's machine:** #268 provision (in progress: host locked and deployed on an
+  empty DB; waiting on the owner for the secrets, the iPhone check over the tailnet, B2 + age
+  recipient), then an ingestion trial, a B2 restore drill and #269 (real DB move, owner-run). Also
+  #262 hosted-model evaluation, #266 backups, #270 snapshots, #200 abuse gate, #319, #333 SMTP,
+  #335 Google QA.
+- **Feed quality (recommended next):** #508, measure missed merges on recent data and fix the
+  largest classes (this session fixed honour/ranking, same-game and live coverage from owner
+  reports); #619 handball misclassification; #583 census gate red.
+- **M10 Live Pilot:** #22 PWA install, #251 Telegram (push precision fixed by #618), #252 pilot
+  report, #253 owner acceptance, #364 clustering over-merges, #439 ONE failure recording, #527.
 - **M11 Census #3:** #423 follow-ups, #426.
-- **Unmilestoned:** feed UX (#484, #550, #411), clustering misses (#508), admin load (#436),
-  dependency upgrades (#428), and the classification issues in §8.
+- **M16 Feed with life:** #590–#598 (team mark shipped; #602 open).
+- **Unmilestoned:** feed UX (#484, #411), admin load (#436), dependency upgrades (#428 and the
+  Dependabot PRs #609–#614), and the classification issues in §8.
 
 ---
 
@@ -337,7 +356,10 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 - **Corpus safety:** back up before any write (`backend/scripts/backup_db.py`); run destructive or
   benchmark work only against a copy (`DATABASE_URL=sqlite:///./data/<copy>.db`); never delete
   `backend/data/signal_sports.db`.
-- **Demo publish:** `scripts\demo-publish.ps1` (scheduled hourly by `scripts\demo-schedule.ps1`).
+- **Demo publish:** `scripts\demo-publish.ps1` (scheduled hourly by `scripts\demo-schedule.ps1`;
+  run now with `Start-ScheduledTask -TaskName SignalSportsDemoPublish`).
+- **Worker restart:** check the lease first (`scheduler_lease.active_cycle_id` NULL, read-only)
+  and restart between cycles; never clear the lease by hand.
 
 ---
 
@@ -369,3 +391,4 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 | — | Public demo (#458) | 2026-11-11 | Read-only Firebase demo of guy's feed, hourly | DEPLOYMENT §17 |
 | 15 | New consumer UI (#461–#513) | merged 2026-11-15 (milestone still open) | Signal UI, filters, merged preferences, results redesign | FRONTEND_DESIGN_SYSTEM |
 | — | Results providers & detail (#517–#538) | 2026-11-15/16 | ESPN, EuroLeague, Winner, Bamboo; health/fallback; box scores; demo results | RESULTS |
+| — | Feed correctness from owner reports (2026-12-13) | 2026-12-13 | Trade pushes need a completed trade (#618/#621); clustering tiers H (honour, ranking; #622, #623) and G (same game; #624); live coverage hidden (#625); two reviewed row corrections | RELEVANCE_CONTRACT, CLUSTERING, RSS_QUALITY_GUARDRAILS §27–28 |

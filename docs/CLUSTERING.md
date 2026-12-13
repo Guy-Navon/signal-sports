@@ -1,5 +1,26 @@
 # Story Clustering — v1 Contract
 
+**2026-12-13 - One honour, many wordings (tier H). Rule version 7.** On 2026-12-12 five outlets
+reported Deni Avdija's selection to the NBA Cup all-tournament team, each in its own words
+("בנבחרת גביע ה-NBA", "נבחר לאחד ממצטייני", "בקבוצת הטורניר", "לחמישיית הטורניר", "לחמישיית
+הגביע"). All were `news`, so Tier C applied; jaccard was 0.08-0.24 against 0.35, his name is in
+~25 articles a day (not discriminative), and the anchor rescue is off for `news` (#142). The
+feed showed four cards for one story. A narrow rescue now applies to `news` only, after the
+lexical tiers fail, when **all** hold:
+- both titles headline the same registered person (a `player:`/`coach:`/`exec:` anchor that is
+  title-borne on BOTH sides);
+- both titles carry a selection marker (נבחר, נבחרת, חמישיית, מצטייני, קבוצת, all-nba,
+  all-star), compared without a one-letter prefix;
+- the titles share a context word beyond the person's name, the markers, "NBA", period words
+  (עונה, שבוע, חודש, מחזור…) and an opening exclamation before a colon ("ענק:", "כבוד גדול:").
+
+"Team of the week" and "team of the season" share no context word and stay apart; so do a
+selection and an unrelated story of the same person. Whole-corpus scan (13,636 rows, 403
+`news` titles with a marker): exactly 10 new edges, all the five reports of that one story;
+no other pair. Edges carry tier `H`. No live backfill: every cycle reconciles its ±24h window,
+so live windows pick up rule 7 as new articles arrive. Tests:
+`tests/test_cluster_honor_selection.py`.
+
 **2026-10-26 - A shared person needs agreeing clubs (B3, #364). Rule version 3.** A tier-N
 rescue that rests on a shared registered person (a canonical `player:`, `coach:` or `exec:`
 anchor) is refused when both articles name canonical clubs and those clubs do not overlap. The
@@ -472,7 +493,8 @@ can exceed `max_story_coverage` in absolute terms.
 | **B — standard** | both sports proven & equal; no entity/competition overlap | 0.35 | **1** |
 | **C — strict** | `event_type = news` **OR** either sport `unknown` | 0.35 | **2** |
 
-Tier A is looser *because* it has independent corroboration. Tier C is strictest because it
+A `news` pair that fails every tier may still be rescued as **tier H** (one honour, many
+wordings; see the 2026-12-13 entry at the top). Tier A is looser *because* it has independent corroboration. Tier C is strictest because it
 covers the two weakest evidence situations — and `news` is roughly half the corpus.
 
 **Entity is a confirmer, never a gate.** Several genuine clusters in the audit had

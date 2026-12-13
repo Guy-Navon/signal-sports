@@ -98,3 +98,57 @@ def claims_compatible(a: ClusterInput, b: ClusterInput) -> tuple[bool, str]:
         reversed_id = a.id if ra else b.id
         return False, f"outcome reversal on one side only ({reversed_id})"
     return True, ""
+
+
+# ── Honour selection (2026-12-13) ───────────────────────────────────────────────
+# "נבחר לחמישיית הטורניר", "בנבחרת גביע ה-NBA", "ממצטייני", "בקבוצת הטורניר": one honour,
+# written differently by every outlet. A marker word, compared without a one-letter prefix.
+_HONOUR_MARKERS = frozenset({
+    "נבחר", "נבחרה", "נבחרו", "נבחרת", "חמישיית", "חמישייה", "מצטייני", "מצטיין",
+    "קבוצת", "all-nba", "all-star",
+})
+# Period words name WHICH honour ("of the week" vs "of the season"): never shared context.
+_HONOUR_PERIODS = frozenset({
+    "עונה", "שבוע", "חודש", "שנה", "מחזור", "היום", "השנה", "העונה", "השבוע", "החודש",
+})
+_NOT_CONTEXT = frozenset({"nba", "ב-nba", "ה-nba"})
+_ONE_LETTER_PREFIXES = "בלהומשכ"
+
+
+def _stem(token: str) -> str:
+    if len(token) > 3 and token[0] in _ONE_LETTER_PREFIXES:
+        return token[1:]
+    return token
+
+
+def _headline_body(title: str) -> str:
+    """The title without a short opening exclamation ("ענק:", "כבוד גדול:")."""
+    head, sep, rest = (title or "").partition(":")
+    return rest if sep and len(head.split()) <= 2 else (title or "")
+
+
+def honour_title(title: str) -> bool:
+    """True when the title reports a selection/honour (a marker word, prefix-insensitive)."""
+    from app.clustering.tokens import tokenize
+    return any(_stem(t) in _HONOUR_MARKERS or t in _HONOUR_MARKERS
+               for t in tokenize(_headline_body(title)))
+
+
+def honour_context(title_a: str, title_b: str, name_words: set[str]) -> tuple[str, ...]:
+    """Title words both headlines share beyond the person's name, the markers, "NBA" and
+    period words: what the honour is ("גביע" for the NBA Cup)."""
+    from app.clustering.tokens import tokenize
+    names = {_stem(w) for w in name_words} | set(name_words)
+
+    def words(title):
+        out = set()
+        for t in tokenize(_headline_body(title)):
+            s = _stem(t)
+            if (s in _HONOUR_MARKERS or t in _HONOUR_MARKERS or s in _HONOUR_PERIODS
+                    or t in _HONOUR_PERIODS or t in _NOT_CONTEXT or s in names or t in names
+                    or len(s) < 3 or s.isdigit()):
+                continue
+            out.add(s)
+        return out
+
+    return tuple(sorted(words(title_a) & words(title_b)))

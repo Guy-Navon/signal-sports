@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 # The rule generation these clusters were produced by. Bump when matcher semantics change;
 # a rule change is then an explicit, auditable recompute (#102), never silent drift.
-RULE_VERSION = 6  # 3: B3, 4: B1, 5: B2 (#364): verb inflections and bare transliteration keys no longer rescue; 6: in-play by title live position only (#584)
+RULE_VERSION = 7  # 3: B3, 4: B1, 5: B2 (#364): verb inflections and bare transliteration keys no longer rescue; 6: in-play by title live position only (#584); 7: honour-selection rescue for news (2026-12-13)
 
 
 def clustering_enabled() -> bool:

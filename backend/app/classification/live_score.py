@@ -60,3 +60,18 @@ def is_live_score_update(title: str | None) -> bool:
     if not _SCORELINE.search(title):
         return False
     return has_live_marker(title)
+
+
+# Live COVERAGE without a scoreline (2026-12-13): a title that opens as live ("חי," / "חי:") or
+# invites the reader to follow live ("לחצו למעקב", Sport5's live-tracker links). Broadcast
+# announcements ("14:00, חי בספורט2: ...", "שידור חי מ...") do not open with it and stay visible.
+_LIVE_OPENING = re.compile(r"^\s*חי\s*[,:]")
+_FOLLOW_LIVE = re.compile(r"לחצו\s+למעקב")
+
+
+def is_live_coverage(title: str | None) -> bool:
+    """A live score update, or any headline that is live coverage of a game in progress."""
+    if not title:
+        return False
+    return (is_live_score_update(title) or bool(_LIVE_OPENING.search(title))
+            or bool(_FOLLOW_LIVE.search(title)))

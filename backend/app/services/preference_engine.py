@@ -42,7 +42,7 @@ Debug. Python-only: the JS engine is frozen and receives no port (#32).
 """
 from typing import List, Optional, Set
 
-from app.classification.live_score import is_live_score_update
+from app.classification.live_score import is_live_coverage
 from app.models.article import Article
 from app.models.profile import UserProfile
 from app.models.profile_v2 import (
@@ -243,7 +243,7 @@ def _score_v2(
         return _result("hidden", None, "muted_source")
 
     # Live in-game score updates never reach the feed (owner rule, 2026-11-16).
-    if is_live_score_update(article.original_title or article.title):
+    if is_live_coverage(article.original_title or article.title):
         reasoning.append("עדכון תוצאה חי מתוך משחק → מוסתר")
         _contribute("hard_constraint", None, "hidden", "live_score_update")
         return _result("hidden", None, "live_score_update")

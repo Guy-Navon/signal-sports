@@ -234,9 +234,9 @@ reviewed `backend/scripts/apply_*.py` run after a backup.
 - **`casual_deni_fan`** (demo): Deni Avdija +2 only; pushes on a Deni major trade or relocation.
   Must not drift unintentionally — the gates check it.
 
-**Push discipline:** push needs an explicit `always_push` match, and for signing, negotiation and
-`club_governance` also factual severity (a current agreement/completion or a concrete step) with
-the followed scope as a title subject (#192, #229). Notifications are planned once per story
+**Push discipline:** push needs an explicit `always_push` match, and for signing, negotiation,
+`club_governance` and trades also factual severity (a current agreement/completion, a concrete
+step, or a completed trade) with the followed scope as a title subject (#192, #229, #618). Notifications are planned once per story
 (cluster lineage) ([NOTIFICATIONS.md](NOTIFICATIONS.md)).
 
 **Profile acquisition:** explicit interests ([INTERESTS.md](INTERESTS.md)), interest-aware

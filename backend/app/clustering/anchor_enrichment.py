@@ -164,6 +164,24 @@ def shared_subject_anchors(a, b) -> frozenset[str]:
     return frozenset(k for k in ka.keys() & kb.keys() if ka[k] or kb[k])
 
 
+def title_person_subjects(a, b) -> frozenset[str]:
+    """Registered PERSONS (player/coach/executive ids) that BOTH titles headline."""
+    ka, kb = _keys_with_titleness(a), _keys_with_titleness(b)
+    return frozenset(k for k in ka.keys() & kb.keys()
+                     if k.startswith(_PERSON_PREFIXES) and ka[k] and kb[k])
+
+
+def person_alias_words(keys) -> set[str]:
+    """The tokens of every alias of the given canonical ids (their names, not their story)."""
+    words: set[str] = set()
+    for key in keys:
+        ent = ENTITIES.get(key)
+        if ent is not None:
+            for alias in ent.aliases:
+                words |= tokenize(alias)
+    return words
+
+
 def story_tokens_beyond_clubs(rare: Sequence[str], shared: frozenset[str]) -> tuple[str, ...]:
     """B1 (#364): the shared discriminative tokens that are NOT part of a shared club's name.
 

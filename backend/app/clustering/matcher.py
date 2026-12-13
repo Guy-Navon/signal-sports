@@ -22,10 +22,12 @@ from typing import Optional
 
 from app.clustering.anchor_enrichment import (
     conflicting_clubs,
+    person_alias_words,
     shared_subject_anchors,
     story_tokens_beyond_clubs,
+    title_person_subjects,
 )
-from app.clustering.claims import claims_compatible
+from app.clustering.claims import claims_compatible, honour_context, honour_title
 from app.clustering.config import ClusteringConfig
 from app.clustering.contract import ClusterInput, MatchEdge, RejectionReason
 from app.clustering.event_states import (
@@ -63,6 +65,8 @@ TIER_C = "C"
 #: `news`-state pairs are excluded outright (#142 — shared identity + the catch-all
 #: state is not enough; they keep the Tier-C lexical requirement).
 TIER_ANCHOR = "N"
+#: A person selected for an honour, reported in different words (news only, 2026-12-13).
+TIER_HONOUR = "H"
 
 #: The states where a NAMED anchor identifies the story (#124 manual review).
 #: A person/club anchor is the story's subject in the transfer cycle and personal
@@ -236,20 +240,44 @@ def match_pair(
             return ()
         return tuple(sorted(shared))
 
-    jac = jaccard(tokens_a, tokens_b)
-    if jac < jac_min:
+    def honour_rescue() -> tuple[str, ...]:
+        """A person selected for an honour, reported in different words (2026-12-13).
+
+        `news` keeps the lexical requirement (#142), except for this one shape: both titles
+        headline the same registered person, both carry a selection marker, and the titles
+        share a context word beyond the name, the markers, "NBA" and period words.
+        """
+        if a.event_type != "news":
+            return ()
+        persons = title_person_subjects(a.story_anchors, b.story_anchors)
+        if not persons or not (honour_title(a.title) and honour_title(b.title)):
+            return ()
+        context = honour_context(a.title, b.title, person_alias_words(persons))
+        if not context:
+            return ()
+        return tuple(sorted(persons)) + context
+
+    def rescue() -> tuple[tuple[str, ...], str]:
         anchors = anchor_rescue()
         if anchors:
-            return edge(TIER_ANCHOR, anchors)
+            return anchors, TIER_ANCHOR
+        honour = honour_rescue()
+        return (honour, TIER_HONOUR) if honour else ((), "")
+
+    jac = jaccard(tokens_a, tokens_b)
+    if jac < jac_min:
+        anchors, rescue_tier = rescue()
+        if anchors:
+            return edge(rescue_tier, anchors)
         return reject(Rejection.BELOW_JACCARD, f"tier {tier}: {jac:.2f} < {jac_min:.2f}")
 
     rare = df.discriminative_shared(tokens_a, tokens_b, cfg)
     if len(rare) < min_rare:
         # THE precision backbone. Formulaic Hebrew headlines share template words;
         # they must not share EVIDENCE.
-        anchors = anchor_rescue()
+        anchors, rescue_tier = rescue()
         if anchors:
-            return edge(TIER_ANCHOR, anchors)
+            return edge(rescue_tier, anchors)
         return reject(
             Rejection.NO_DISCRIMINATIVE_EVIDENCE,
             f"tier {tier}: {len(rare)} < {min_rare}",

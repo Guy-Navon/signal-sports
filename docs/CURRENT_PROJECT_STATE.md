@@ -229,8 +229,8 @@ reviewed `backend/scripts/apply_*.py` run after a backup.
   and opinion stay `feed` (`scripts/apply_585_maccabi_results_profile.py`). 6 `always_push` (Maccabi
   signing, major signing, negotiation, `club_governance`; NBA star trade; Deni major trade) and
   3 `never_show` (Maccabi pre-match, schedule, generic preview). Owner rules: no injury push
-  (2026-11-04), a title is `high_feed` at most (2026-11-06), live in-game score updates are hidden
-  for every profile (2026-11-16), a Maccabi game result is high (4+) but never a push (2026-11-18).
+  (2026-11-04), a title is `high_feed` at most (2026-11-06), live coverage is hidden for every profile
+  (score updates 2026-11-16; scoreless live headlines and Sport5 "לחצו למעקב" links 2026-12-13), a Maccabi game result is high (4+) but never a push (2026-11-18).
 - **`casual_deni_fan`** (demo): Deni Avdija +2 only; pushes on a Deni major trade or relocation.
   Must not drift unintentionally — the gates check it.
 

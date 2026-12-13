@@ -704,7 +704,10 @@ SUCCUMBED_TO_PATTERN = (
 )
 
 _RESULT_VERB = (
-    phrase("ניצח"), phrase("ניצחה"), phrase("ניצחו"),
+    # "לניצחונות" (to wins: "תרומה לניצחונות", "הדרך לניצחונות") is about winning in general,
+    # not a result (2026-12-13: it made a ranking piece a match_result). Every other form,
+    # the singular "הובילו לניצחון" included, still counts.
+    regex(r"(?<!ל)ניצח|ל(?=ניצח(?!ונות))ניצח"),
     regex(PREVAILED_OVER_PATTERN),
     regex(SUCCUMBED_TO_PATTERN),
     phrase("הפסיד"), phrase("הפסידה"), phrase("הפסידו"),

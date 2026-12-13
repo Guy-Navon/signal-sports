@@ -106,6 +106,8 @@ def claims_compatible(a: ClusterInput, b: ClusterInput) -> tuple[bool, str]:
 _HONOUR_MARKERS = frozenset({
     "נבחר", "נבחרה", "נבחרו", "נבחרת", "חמישיית", "חמישייה", "מצטייני", "מצטיין",
     "קבוצת", "all-nba", "all-star",
+    # A place in a ranking (2026-12-13): "בדירוג ה-MVP", "בטופ 8", "במקום השמיני", "במרוץ ל-MVP".
+    "דירוג", "טופ", "מקום", "מיקום", "מרוץ", "מירוץ", "ranking", "top",
 })
 # Period words name WHICH honour ("of the week" vs "of the season"): never shared context.
 _HONOUR_PERIODS = frozenset({
@@ -116,9 +118,22 @@ _ONE_LETTER_PREFIXES = "בלהומשכ"
 
 
 def _stem(token: str) -> str:
-    if len(token) > 3 and token[0] in _ONE_LETTER_PREFIXES:
-        return token[1:]
+    """Strip up to two one-letter prefixes ("מהצמדים" -> "צמדים", "בדירוג" -> "דירוג"),
+    never below three letters."""
+    for _ in range(2):
+        if len(token) > 3 and token[0] in _ONE_LETTER_PREFIXES:
+            token = token[1:]
     return token
+
+
+def _forms(token: str) -> set[str]:
+    """The token and its prefix-stripped forms, so "בצמדים" and "מהצמדים" meet on "צמדים"."""
+    out = {token}
+    for _ in range(2):
+        if len(token) > 3 and token[0] in _ONE_LETTER_PREFIXES:
+            token = token[1:]
+            out.add(token)
+    return out
 
 
 def _headline_body(title: str) -> str:
@@ -130,25 +145,23 @@ def _headline_body(title: str) -> str:
 def honour_title(title: str) -> bool:
     """True when the title reports a selection/honour (a marker word, prefix-insensitive)."""
     from app.clustering.tokens import tokenize
-    return any(_stem(t) in _HONOUR_MARKERS or t in _HONOUR_MARKERS
-               for t in tokenize(_headline_body(title)))
+    return any(_forms(t) & _HONOUR_MARKERS for t in tokenize(_headline_body(title)))
 
 
 def honour_context(title_a: str, title_b: str, name_words: set[str]) -> tuple[str, ...]:
     """Title words both headlines share beyond the person's name, the markers, "NBA" and
     period words: what the honour is ("גביע" for the NBA Cup)."""
     from app.clustering.tokens import tokenize
-    names = {_stem(w) for w in name_words} | set(name_words)
+    names = set().union(*(_forms(w) for w in name_words)) if name_words else set()
 
     def words(title):
         out = set()
         for t in tokenize(_headline_body(title)):
-            s = _stem(t)
-            if (s in _HONOUR_MARKERS or t in _HONOUR_MARKERS or s in _HONOUR_PERIODS
-                    or t in _HONOUR_PERIODS or t in _NOT_CONTEXT or s in names or t in names
-                    or len(s) < 3 or s.isdigit()):
+            forms = _forms(t)
+            if (forms & _HONOUR_MARKERS or forms & _HONOUR_PERIODS or t in _NOT_CONTEXT
+                    or forms & names or len(_stem(t)) < 3 or t.isdigit()):
                 continue
-            out.add(s)
+            out |= {f for f in forms if len(f) >= 3}
         return out
 
     return tuple(sorted(words(title_a) & words(title_b)))

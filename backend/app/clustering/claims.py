@@ -41,6 +41,12 @@ Diarra and Halaili-cancellation reports).
 
 from app.clustering.contract import ClusterInput
 
+#: Event states that report a game's outcome. A result is identified by its match (#124).
+RESULT_STATES = frozenset({
+    "match_result", "playoff_result", "regular_season_result", "early_round_result",
+    "finals_result", "title_win", "grand_slam_winner",
+})
+
 # Outcome-reversal markers — the deal/story is declared DEAD or undone.
 # Bounded and deliberate; extend only with a corpus-audited case.
 _REVERSAL_MARKERS: tuple[str, ...] = (
@@ -93,6 +99,11 @@ def claims_compatible(a: ClusterInput, b: ClusterInput) -> tuple[bool, str]:
     incompatible. Symmetric (both or neither) → compatible; two sources both
     reporting the same collapse are genuine duplicates.
     """
+    if a.event_type in RESULT_STATES:
+        # The markers describe a deal or story being undone. In a game report "קרסה" /
+        # "התפוצצה" describe how the game went (2026-12-13: "פורטלנד קרסה והפסידה גם
+        # לאטלנטה" was refused as a material update of the same game).
+        return True, ""
     ra, rb = title_claims_reversal(a.title), title_claims_reversal(b.title)
     if ra != rb:
         reversed_id = a.id if ra else b.id
@@ -165,3 +176,77 @@ def honour_context(title_a: str, title_b: str, name_words: set[str]) -> tuple[st
         return out
 
     return tuple(sorted(words(title_a) & words(title_b)))
+
+
+# ── Same game (2026-12-13) ──────────────────────────────────────────────────────────
+import re as _re
+
+_SCORE = _re.compile(r"(?<!\d)(\d{1,3})\s*[:\-]\s*(\d{1,3})(?!\d)")
+
+
+def _anchor_dicts(anchors):
+    for x in anchors or ():
+        d = x if isinstance(x, dict) else getattr(x, "to_json", lambda: None)()
+        if d and d.get("anchor"):
+            yield d
+
+
+def article_teams(article: ClusterInput) -> frozenset[str]:
+    """Every canonical club the article names: its facts plus its anchors (title or subtitle)."""
+    teams = {e for e in article.entity_ids if e.startswith("team:")}
+    teams |= {d["anchor"] for d in _anchor_dicts(article.story_anchors)
+              if d["anchor"].startswith("team:")}
+    return frozenset(teams)
+
+
+def title_teams(article: ClusterInput) -> frozenset[str]:
+    """The canonical clubs the TITLE names."""
+    return frozenset(d["anchor"] for d in _anchor_dicts(article.story_anchors)
+                     if d["anchor"].startswith("team:") and d.get("source") == "title")
+
+
+def title_scores(title: str) -> frozenset[tuple[int, int]]:
+    """Scorelines in the title, order-free ("121:114" == "114:121")."""
+    return frozenset(tuple(sorted((int(x), int(y)))) for x, y in _SCORE.findall(title or ""))
+
+
+def _title_names_outside_player(article: ClusterInput, pair: frozenset[str]) -> bool:
+    """True when the TITLE headlines a registered player whose club is not one of the pair."""
+    from app.taxonomy.entities import ENTITIES
+    for d in _anchor_dicts(article.story_anchors):
+        key = d["anchor"]
+        if d.get("source") != "title" or not key.startswith("player:"):
+            continue
+        ent = ENTITIES.get(key)
+        if ent is not None and ent.team_id and ent.team_id not in pair:
+            return True
+    return False
+
+
+def same_game(a: ClusterInput, b: ClusterInput) -> tuple[str, ...]:
+    """The pair of clubs two result reports share when they report the same game, else ().
+
+    Both name exactly the same two clubs; neither TITLE names a third club (a round-up is not
+    a game report); each title names at least one of the two; and two title scorelines agree.
+    """
+    if a.event_type not in RESULT_STATES:
+        return ()
+    # Both headlines must REPORT the result: a reaction, a quote, a coach's status or a lineup
+    # story about the same game is a different story (whole-corpus review 2026-12-13).
+    from app.classification.event_evidence import title_reports_result
+    if not (title_reports_result(a.title) and title_reports_result(b.title)):
+        return ()
+    pair = article_teams(a) & article_teams(b)
+    if len(pair) != 2 or article_teams(a) != pair or article_teams(b) != pair:
+        # Exactly the same two clubs on both sides: an article that also names a third club
+        # (even only in its subtitle) is a round-up or a different angle, not this game report.
+        return ()
+    ta, tb = title_teams(a), title_teams(b)
+    if (ta - pair) or (tb - pair) or not (ta & pair) or not (tb & pair):
+        return ()
+    if _title_names_outside_player(a, pair) or _title_names_outside_player(b, pair):
+        return ()  # "וומבי קיבל מנוחה ... דונצ'יץ' שוב כיכב": a round-up, not this game
+    sa, sb = title_scores(a.title), title_scores(b.title)
+    if sa and sb and not (sa & sb):
+        return ()
+    return tuple(sorted(pair))

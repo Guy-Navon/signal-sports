@@ -130,8 +130,8 @@ Only flags that differ from, or matter beyond, the defaults in `backend/.env.exa
 | `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 1,877 |
 | `eurohoops`, `sportando` | RSS, English | off | post-MVP, with translation |
 
-A failed RSS fetch is recorded as a failure (#365), and so is a total Sport5 outage (#603). ONE
-still logs and swallows fetch errors, so its runs read "fetched 0, no errors" during an outage (#439). Contract, URL hints,
+A failed RSS fetch is recorded as a failure (#365), and so is a total Sport5 outage (#603) or a
+total ONE outage (#439); one failing endpoint of several is still a success. Contract, URL hints,
 probe history: [RSS_INGESTION.md](RSS_INGESTION.md).
 
 URL dedup has one exception (#579, 2026-11-18): when a source rewrites a live blog into the
@@ -333,7 +333,7 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
   largest classes (this session fixed honour/ranking, same-game and live coverage from owner
   reports); #619 handball misclassification; #583 census gate red.
 - **M10 Live Pilot:** #22 PWA install, #251 Telegram (push precision fixed by #618), #252 pilot
-  report, #253 owner acceptance, #364 clustering over-merges, #439 ONE failure recording, #527.
+  report, #253 owner acceptance, #364 clustering over-merges, #527.
 - **M11 Census #3:** #423 follow-ups, #426.
 - **M16 Feed with life:** #590–#598 (team mark shipped; #602 open).
 - **Unmilestoned:** feed UX (#484, #411), admin load (#436), dependency upgrades (#428 and the

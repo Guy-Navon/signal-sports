@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from email.message import Message
 from unittest.mock import patch
 
+import httpx
 import pytest
 from sqlalchemy import text
 
@@ -516,3 +517,27 @@ class TestRecoveryAfterAFailure:
             ).scalar()
         assert stored == 2
         assert admin_client.get("/api/scheduler/health").json()["consecutive_failures"] == 0
+
+
+class TestDeadOneIsVisible:
+    """#439: ONE's JSON adapter goes through the same records as RSS."""
+
+    def test_total_one_outage_reaches_every_record(self, admin_client, clean_runs):
+        with patch("app.ingestion.adapters.one_adapter.httpx.get",
+                   side_effect=httpx.ConnectError("refused https://api.one.co.il/x")):
+            response = admin_client.post("/api/ingest/run?source_id=one_sport")
+
+        message = "Fetch error for one_sport: ConnectError"
+        source = response.json()["sources"][0]
+        assert (source["fetched"], source["failed"], source["errors"]) == (0, 1, [message])
+
+        run = _latest_run("one_sport")
+        assert (run.status, run.failed_count, run.error_message) == ("error", 1, message)
+
+        health = admin_client.get("/api/scheduler/health").json()
+        assert health["ingestion_degraded"] is True
+        assert [s["source_id"] for s in health["last_source_failures"]] == ["one_sport"]
+
+        card = _source_health(admin_client, "one_sport")
+        assert (card["freshness"], card["last_failed_count"], card["last_error_message"]) == (
+            "error", 1, message)

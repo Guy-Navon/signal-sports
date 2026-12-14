@@ -189,7 +189,6 @@ class TestOneAdapter:
         assert len(items) == 1
         assert items[0].url == "https://www.one.co.il/Article/527249.html"
 
-
     def test_one_failed_page_does_not_kill_other_pages(self):
         adapter = OneSportAdapter(
             source_id="one_sport",

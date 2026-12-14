@@ -49,8 +49,7 @@ from app.classification.gating import should_call_llm_for_article  # noqa: E402
 from app.classification.source_hints import extract_source_sport_hint  # noqa: E402
 from app.clustering.tokens import is_generic, tokenize  # noqa: E402
 from app.ingestion.adapters import one_adapter  # noqa: E402
-from app.ingestion.adapters.base import SourceFetchError  # noqa: E402
-from app.ingestion.adapters.base import RawSourceItem  # noqa: E402
+from app.ingestion.adapters.base import RawSourceItem, SourceFetchError  # noqa: E402
 from app.ingestion.adapters.factory import build_adapter  # noqa: E402
 from app.ingestion.classifier import classify  # noqa: E402
 from app.ingestion.config import RSSSourceConfig, get_source_config  # noqa: E402

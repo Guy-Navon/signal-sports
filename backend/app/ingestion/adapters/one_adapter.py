@@ -6,6 +6,13 @@ uses api.one.co.il JSON endpoints for article lists. This adapter consumes
 those list endpoints and normalizes them into RawSourceItem objects so the
 regular ingestion service handles filtering, deduplication, classification,
 persistence, and observability.
+
+Failures (#439), the same contract as Sport5's sitemaps: an endpoint that fails
+(network error, HTTP error, a body that is not JSON, or JSON without the
+``Data.Articles`` list) costs only its own items. When no endpoint answers with
+a readable list, fetch() raises ``SourceFetchError`` with a short reason (the
+first failing endpoint's), so a dead ONE shows as a failed run instead of a
+quiet day. Readable lists with no articles are a healthy empty result.
 """
 
 import logging
@@ -15,7 +22,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-from app.ingestion.adapters.base import RawSourceItem, SourceAdapter
+from app.ingestion.adapters.base import RawSourceItem, SourceAdapter, SourceFetchError
 from app.ingestion.subtitle import clean_subtitle
 
 logger = logging.getLogger(__name__)
@@ -28,6 +35,9 @@ except Exception:  # pragma: no cover - tzdata missing on this machine
     logger.warning("Asia/Jerusalem zone unavailable - ONE timestamps use fixed UTC+2")
 
 _FETCH_TIMEOUT_SECONDS = 10.0
+# Bound at import: scripts/one_sport_probe.py swaps this module's ``httpx`` for a
+# stub that only has ``get``, and the reason mapping must keep working under it.
+_HTTPStatusError = httpx.HTTPStatusError
 _USER_AGENT = "SignalSports/0.1 (+https://github.com/signal-sports; ONE source)"
 
 
@@ -84,6 +94,31 @@ def _article_subtitle(item: dict[str, Any]) -> Optional[str]:
     return clean_subtitle(summary)
 
 
+class _UnreadablePayload(Exception):
+    """The endpoint answered, but not with a readable article list."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _failure_reason(exc: Exception) -> str:
+    """Short, URL-free reason for the run record (see SourceFetchError)."""
+    if isinstance(exc, _UnreadablePayload):
+        return exc.reason
+    if isinstance(exc, _HTTPStatusError):
+        status = getattr(exc.response, "status_code", None)
+        return f"http_{status}" if isinstance(status, int) else "http_error"
+    return type(exc).__name__
+
+
+def _has_article_list(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    data = payload.get("Data")
+    return isinstance(data, dict) and isinstance(data.get("Articles"), dict)
+
+
 class OneSportAdapter(SourceAdapter):
     def __init__(
         self,
@@ -98,11 +133,21 @@ class OneSportAdapter(SourceAdapter):
     def fetch(self) -> list[RawSourceItem]:
         items: list[RawSourceItem] = []
         seen_urls: set[str] = set()
+        reasons: list[str] = []
+        readable = 0
 
         for api_url in self.category_urls:
-            payload = self._fetch_payload(api_url)
-            if payload is None:
+            try:
+                payload = self._fetch_payload(api_url)
+            except Exception as exc:
+                reason = _failure_reason(exc)
+                reasons.append(reason)
+                logger.error(
+                    "ONE fetch failed for %s (%s): %s", self.source_id, api_url,
+                    exc if not isinstance(exc, _UnreadablePayload) else reason,
+                )
                 continue
+            readable += 1
             try:
                 items.extend(self._parse_payload(payload, seen_urls))
             except Exception as exc:  # defensive: parsing must not crash ingestion
@@ -110,27 +155,32 @@ class OneSportAdapter(SourceAdapter):
                     "ONE parse failed for %s (%s): %s", self.source_id, api_url, exc
                 )
 
+        if readable == 0 and reasons:
+            # No readable list at all: a dead source, not a quiet day (#439).
+            raise SourceFetchError(reasons[0])
         logger.info("Fetched %d items from %s (ONE JSON)", len(items), self.source_id)
         return items
 
-    def _fetch_payload(self, api_url: str) -> Optional[dict[str, Any]]:
+    def _fetch_payload(self, api_url: str) -> dict[str, Any]:
+        """The endpoint's JSON article list; raises when there is none."""
+        response = httpx.get(
+            api_url,
+            timeout=_FETCH_TIMEOUT_SECONDS,
+            follow_redirects=True,
+            headers={
+                "Accept": "application/json,text/plain,*/*",
+                "Referer": self.base_url,
+                "User-Agent": _USER_AGENT,
+            },
+        )
+        response.raise_for_status()
         try:
-            response = httpx.get(
-                api_url,
-                timeout=_FETCH_TIMEOUT_SECONDS,
-                follow_redirects=True,
-                headers={
-                    "Accept": "application/json,text/plain,*/*",
-                    "Referer": self.base_url,
-                    "User-Agent": _USER_AGENT,
-                },
-            )
-            response.raise_for_status()
             payload = response.json()
-            return payload if isinstance(payload, dict) else None
-        except Exception as exc:
-            logger.error("ONE fetch failed for %s (%s): %s", self.source_id, api_url, exc)
-            return None
+        except ValueError as exc:
+            raise _UnreadablePayload("unparseable_payload") from exc
+        if not _has_article_list(payload):
+            raise _UnreadablePayload("unexpected_payload")
+        return payload
 
     def _parse_payload(
         self,

@@ -13,11 +13,13 @@ from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 
 from app.api import routes_classify
 from app.classification.source_hints import extract_source_sport_hint
 from app.ingestion import ingestion_service
 from app.ingestion.adapters.factory import build_adapter
+from app.ingestion.adapters.base import SourceFetchError
 from app.ingestion.adapters.one_adapter import OneSportAdapter, _parse_one_datetime
 from app.ingestion.config import get_enabled_sources, get_source_config
 
@@ -187,9 +189,6 @@ class TestOneAdapter:
         assert len(items) == 1
         assert items[0].url == "https://www.one.co.il/Article/527249.html"
 
-    def test_network_failure_returns_empty(self):
-        with patch(HTTPX_GET, side_effect=httpx.ConnectError("refused")):
-            assert _adapter().fetch() == []
 
     def test_one_failed_page_does_not_kill_other_pages(self):
         adapter = OneSportAdapter(
@@ -208,6 +207,102 @@ class TestOneAdapter:
         with patch(HTTPX_GET, side_effect=side_effect):
             items = adapter.fetch()
         assert len(items) == 1
+
+
+def _http_error(status):
+    request = httpx.Request("GET", "https://api.one.co.il/x")
+    response = httpx.Response(status, request=request)
+    resp = MagicMock()
+    resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "boom", request=request, response=response
+    )
+    return resp
+
+
+def _two_page_adapter():
+    return OneSportAdapter(
+        source_id="one_sport",
+        category_urls=("https://api.one.co.il/a", "https://api.one.co.il/b"),
+        base_url="https://www.one.co.il/",
+    )
+
+
+def _serve(*results):
+    queue = list(results)
+
+    def side_effect(url, **kwargs):
+        result = queue.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    return side_effect
+
+
+class TestOneFetchFailure:
+    """#439: a dead ONE is a failure, a quiet ONE is not."""
+
+    def test_network_failure_raises_a_short_reason(self):
+        with patch(HTTPX_GET, side_effect=httpx.ConnectError("refused https://api.one.co.il")):
+            with pytest.raises(SourceFetchError) as raised:
+                _adapter().fetch()
+        assert str(raised.value) == "ConnectError"
+
+    def test_every_endpoint_failing_raises_the_first_reason(self):
+        with patch(HTTPX_GET, side_effect=_serve(_http_error(503), httpx.ReadTimeout("slow"))):
+            with pytest.raises(SourceFetchError) as raised:
+                _two_page_adapter().fetch()
+        reason = str(raised.value)
+        assert reason == "http_503"
+        assert "one.co.il" not in reason
+
+    def test_non_json_body_is_a_failure(self):
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        resp.json.side_effect = ValueError("Expecting value")
+        with patch(HTTPX_GET, return_value=resp):
+            with pytest.raises(SourceFetchError) as raised:
+                _adapter().fetch()
+        assert str(raised.value) == "unparseable_payload"
+
+    @pytest.mark.parametrize("payload", [
+        [],
+        {"Error": "maintenance"},
+        {"Data": None},
+        {"Data": {"Articles": []}},
+    ])
+    def test_json_without_an_article_list_is_a_failure(self, payload):
+        with patch(HTTPX_GET, return_value=_response(payload)):
+            with pytest.raises(SourceFetchError) as raised:
+                _adapter().fetch()
+        assert str(raised.value) == "unexpected_payload"
+
+    def test_healthy_empty_list_is_not_a_failure(self):
+        with patch(HTTPX_GET, return_value=_response(_payload([]))):
+            assert _adapter().fetch() == []
+
+    def test_one_readable_empty_endpoint_keeps_the_run_healthy(self):
+        with patch(HTTPX_GET, side_effect=_serve(httpx.ConnectError("x"), _response(_payload([])))):
+            assert _two_page_adapter().fetch() == []
+
+    def test_partial_failure_costs_only_that_endpoint(self):
+        with patch(HTTPX_GET, side_effect=_serve(_http_error(404), _response(_payload([_one_item()])))):
+            items = _two_page_adapter().fetch()
+        assert [i.url for i in items] == ["https://www.one.co.il/Article/527248.html"]
+
+    def test_total_outage_is_recorded_as_a_failure(self, admin_client):
+        with patch(HTTPX_GET, side_effect=httpx.ConnectError("refused")):
+            resp = admin_client.post("/api/ingest/run?source_id=one_sport")
+        assert resp.status_code == 200
+        result = resp.json()["sources"][0]
+        assert (result["fetched"], result["failed"]) == (0, 1)
+        assert result["errors"] == ["Fetch error for one_sport: ConnectError"]
+
+    def test_healthy_empty_run_is_recorded_as_a_success(self, admin_client):
+        with patch(HTTPX_GET, return_value=_response(_payload([]))):
+            resp = admin_client.post("/api/ingest/run?source_id=one_sport")
+        result = resp.json()["sources"][0]
+        assert (result["fetched"], result["failed"], result["errors"]) == (0, 0, [])
 
 
 class TestOneTimestampParsing:

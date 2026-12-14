@@ -287,3 +287,13 @@ def test_probe_never_imports_the_database_module():
                           capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "False False"
+
+
+def test_a_total_outage_is_reported_not_raised(probe, fake_one):
+    # #439: fetch() raises when no endpoint answers; the probe still reports each one.
+    cfg = probe.get_source_config("one_sport")
+    for url in cfg.category_urls:
+        fake_one.overrides[url.rsplit("/", 1)[-1]] = ({}, 503)
+    items, exchanges = probe.recorded_fetch(cfg)
+    assert items == []
+    assert [e.http_status for e in exchanges] == [503] * len(cfg.category_urls)

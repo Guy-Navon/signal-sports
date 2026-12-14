@@ -2,7 +2,7 @@
 
 **Status: living contract** for the configured news sources, the adapters that read
 them, and what one ingestion pass does to an item before it becomes an article.
-Last updated: 2026-11-06 (#365: a failed RSS fetch is recorded as a failure, §3 and §4; earlier: 2026-11-01 #258, ONE enabled by the owner after the 2026-10-30 probe; 2026-10-12 truth sweep, which absorbed the former `HEBREW_RSS_SOURCE.md`).
+Last updated: 2026-12-14 (#439: a total ONE outage is recorded as a failure, §4; earlier: 2026-11-06 #365, a failed RSS fetch is recorded as a failure, §3 and §4; 2026-11-01 #258, ONE enabled by the owner after the 2026-10-30 probe; 2026-10-12 truth sweep, which absorbed the former `HEBREW_RSS_SOURCE.md`).
 
 Related contracts: scheduling, the worker and the single-flight lease are in
 [SCHEDULER.md](SCHEDULER.md). Source-level URL and language filters and the deterministic
@@ -307,7 +307,7 @@ The Sources page (ops console, backend mode) drives all of these.
 | `adapters/factory.py` | `build_adapter(cfg)` maps `source_type` (and, for `html_scrape`, the source id) to an adapter. Everything after `fetch()` is identical for every source type |
 | `adapters/rss_adapter.py` | feedparser. Skips entries without a link or title; uses `published_parsed`/`updated_parsed` |
 | `adapters/sport5_adapter.py` | httpx + ElementTree for the news sitemaps (a DTD is refused) + BeautifulSoup (`html.parser`) for the cards. The fixture-only tests use `tests/fixtures/sport5_news_sitemap.xml` and `tests/fixtures/sport5_category.html` |
-| `adapters/one_adapter.py` | the ONE public JSON lists. Malformed items are tolerated one by one |
+| `adapters/one_adapter.py` | the ONE public JSON lists. Malformed items are tolerated one by one; no readable list at all raises `SourceFetchError` (#439) |
 
 **Failures differ by adapter.** Whatever an adapter raises is caught per source in `_run_source()`
 (`ingestion_service.py`), so one source's outage never stops another source.
@@ -336,8 +336,14 @@ The Sources page (ops console, backend mode) drives all of these.
   partial failure stays a success and costs only its part: one failed sitemap loses its entries,
   a failed card page loses subtitles. Readable sitemaps with no entries are a healthy empty
   result. A config without sitemaps keeps the card list and raises only when no page answers.
-- **ONE still logs and skips** a failed endpoint and returns what the others gave, `[]` in the
-  worst case, so a total ONE outage still records `fetched 0, failed 0` (#439).
+- **ONE raises `SourceFetchError`** (#439) when none of its category endpoints answers with a
+  readable article list. The reason is the first failing endpoint's: `http_<status>`, the error
+  class (`ConnectError`, `ReadTimeout`), `unparseable_payload` (a body that is not JSON) or
+  `unexpected_payload` (JSON without the `Data.Articles` object, i.e. an API change). As with
+  Sport5, a partial failure stays a success and costs only that endpoint's items, and readable
+  lists with no articles are a healthy empty result. A single endpoint that keeps failing is
+  therefore visible only in the log and in `scripts/one_sport_probe.py`, the same limit #605
+  tracks for one Sport5 sitemap.
 
 ## 5. Adding or changing a source
 

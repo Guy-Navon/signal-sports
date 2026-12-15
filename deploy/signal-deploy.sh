@@ -66,11 +66,19 @@ resolve_digest() {
 health_url() { echo "http://${SIGNAL_WEB_BIND:-127.0.0.1}:${SIGNAL_WEB_PORT:-8080}/health"; }
 
 worker_enabled() { [[ ",${COMPOSE_PROFILES:-}," == *",worker,"* ]]; }
+public_enabled() { [[ ",${COMPOSE_PROFILES:-}," == *",public,"* ]]; }
 
 preflight() {
   local backend=$1 web=$2 free
   SIGNAL_BACKEND_IMAGE=$backend SIGNAL_WEB_IMAGE=$web compose config --quiet \
     || die "compose config failed with the new images"
+  if public_enabled; then
+    # The public front door (#652) needs its name and a cert dir it can write.
+    [ -n "${SIGNAL_PUBLIC_DOMAIN:-}" ] || die "COMPOSE_PROFILES has \"public\" but SIGNAL_PUBLIC_DOMAIN is unset"
+    local caddy_dir=${SIGNAL_CADDY_DATA_DIR:-$SIGNAL_DEPLOY_DIR/caddy-data}
+    [ "$(stat -c %u "$caddy_dir" 2> /dev/null)" = "10002" ] \
+      || die "$caddy_dir must exist, owned by uid 10002 (caddy)"
+  fi
   free=$(df -Pm "$SIGNAL_DATA_DIR" | awk 'NR==2 {print $4}')
   [ "$free" -ge "$MIN_FREE_MB" ] || die "only ${free} MB free on the data filesystem (need $MIN_FREE_MB)"
   [ "$(stat -c %u "$SIGNAL_DATA_DIR")" = "$SIGNAL_SERVICE_UID" ] \
@@ -105,6 +113,10 @@ bring_up_and_verify() {
   local since=$1 wait_cycle=$2
   compose up -d --wait --wait-timeout "$WAIT_SECONDS" api web || return 1
   curl -fsS -m 10 "$(health_url)" > /dev/null || { log "health through nginx failed"; return 1; }
+  if public_enabled; then
+    # Caddy's image never changes with a release; this only (re)starts it.
+    compose up -d --wait --wait-timeout 120 caddy || return 1
+  fi
   if worker_enabled; then
     compose up -d --wait --wait-timeout 420 worker || return 1
     if [ "$wait_cycle" = 1 ]; then

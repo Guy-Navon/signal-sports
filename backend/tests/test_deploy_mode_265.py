@@ -30,6 +30,7 @@ _GUARDED_ENV = (
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "SCHEDULER_ENABLED", "SIGNAL_PROD_DATA_DIRS",
     "MAIL_BACKEND", "APP_PUBLIC_URL", "SMTP_HOST", "MAIL_FROM", "AUTH_SIGNUP_ALLOWED_EMAILS",
     "ALLOW_UNSAFE_LOCAL_CORPUS", "WEB_CONCURRENCY", "AUTH_SIGNUP_APPROVAL_REQUIRED",
+    "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI",
 )
 
 
@@ -402,3 +403,37 @@ def test_session_bootstrap_reports_signup_state(client, monkeypatch):
 def test_closed_signup_leaves_login_working(admin_client, monkeypatch):
     monkeypatch.setenv("AUTH_SIGNUP_ENABLED", "false")
     assert admin_client.get("/api/auth/session").json()["user"] is not None
+
+
+# ── Google sign-in on two origins (#652) ──────────────────────────────────────
+
+_TAILNET = "https://signal.example.ts.net"
+_PUBLIC = "https://signal.example.net"
+
+
+def _google(env, uris):
+    env.setenv("GOOGLE_OAUTH_CLIENT_ID", "id")
+    env.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "secret")
+    env.setenv("GOOGLE_OAUTH_REDIRECT_URI", uris)
+
+
+def test_hosted_accepts_one_redirect_uri_per_allowed_origin(env):
+    _hosted_ok(env)
+    env.setenv("CSRF_ALLOWED_ORIGINS", f"{_TAILNET},{_PUBLIC}")
+    _google(env, f"{_TAILNET}/api/auth/google/callback,{_PUBLIC}/api/auth/google/callback")
+    assert not [w for w in validate_deploy_startup_config() if "GOOGLE" in w]
+
+
+def test_hosted_flags_every_redirect_uri_outside_the_allowed_origins(env):
+    _hosted_ok(env)
+    _google(env, f"{_TAILNET}/api/auth/google/callback,{_PUBLIC}/api/auth/google/callback")
+    warnings = [w for w in validate_deploy_startup_config() if "GOOGLE" in w]
+    assert len(warnings) == 1 and _PUBLIC in warnings[0]
+
+
+def test_hosted_refuses_a_plain_http_redirect_uri_anywhere_in_the_list(env):
+    _hosted_ok(env)
+    env.setenv("CSRF_ALLOWED_ORIGINS", f"{_TAILNET},http://signal.example.net")
+    _google(env, f"{_TAILNET}/api/auth/google/callback,http://signal.example.net/api/auth/google/callback")
+    with pytest.raises(UnsafeDeployConfig, match="GOOGLE_OAUTH_REDIRECT_URI must be https"):
+        validate_deploy_startup_config()

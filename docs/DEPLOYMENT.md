@@ -960,4 +960,42 @@ name belongs in git.
 | Logs | `docker compose logs <service>` (json-file, rotated 5 × 10 MB); `journalctl -u signal-demo` |
 | Off-host backups | **Not yet** (#639 → #266). Until then the PC's cutover snapshot is the only copy outside the host |
 | Email | `MAIL_BACKEND=smtp` with no SMTP server: nothing is sent (#333) |
-| Sign-in | Password; Google configured for the tailnet origin (redirect URI registered in the Google console, 2026-12-15). Signup closed |
+| Sign-in | Password; Google configured for the tailnet origin (redirect URI registered in the Google console, 2026-12-15). Signup open with owner approval since 2026-12-15 (#653; approve in the app's "הצטרפות" screen) |
+| Public name | Off until §19 is turned on (#652): then caddy serves the reader app on a public name and the ops API stays tailnet-only |
+
+## 19. The public name (#652)
+
+Readers reach the app with a plain link, no Tailscale. Only the web app is public; SSH, deploys,
+backups and the ops screens stay on the tailnet. New accounts can do nothing until the owner
+approves them (#653, `AUTH_SIGNUP_APPROVAL_REQUIRED=true`, enforced by `deploy_mode` in hosted mode).
+
+```
+ any browser ── HTTPS ──► caddy :80/:443 (profile "public", Let's Encrypt, uid 10002)
+                              │  network "edge" (caddy + web only)
+                              ▼
+ tailnet ── Tailscale Serve ──► web (nginx :8080) ──► api :8000   (network "default")
+```
+
+| Piece | What it does |
+|---|---|
+| `deploy/caddy/Caddyfile` | TLS for `SIGNAL_PUBLIC_DOMAIN`; `X-Robots-Tag: noindex` + `robots.txt` (the name is discoverable through certificate transparency); **404 for every `/api` route the reader app does not call** (ops, dev, debug, ingest, scheduler, notifications, classify, translations, results sync, `/docs`, `/openapi.json`). Matching is case-insensitive and on the decoded path. `backend/tests/test_public_proxy_policy.py` compares it with every route the app serves, so a new route stays hidden until someone opens it on purpose |
+| nginx (`frontend/nginx/default.conf`) | Resolves the real client from `X-Forwarded-For` (trusted only from private ranges; Caddy replaces any client-sent value) and forwards it as ONE value; `limit_req` 20/min, burst 20, per client on `/api/auth/*` except the session probe |
+| api | `uvicorn --proxy-headers`: `request.client.host` is the real client, so the app's per-client limiters (login, Google start, `/api/status`) see clients, not nginx |
+| Google sign-in | `GOOGLE_OAUTH_REDIRECT_URI` lists one URI per origin (comma-separated); the request's Host picks one, so sign-in works on both names. Each URI must be registered in the Google console |
+| Firewall | `bootstrap.sh --public-web` opens 80/443 in ufw. Docker-published ports bypass ufw anyway: **the real switch is `COMPOSE_PROFILES`** (`public` on = reachable) |
+
+**Turning it on (owner + host, once):**
+
+1. DNS: an `A` record for the public name → the host's public IPv4 (no `AAAA`).
+2. Google console: add `https://<public name>/api/auth/google/callback` to the OAuth client.
+3. `/etc/signal/prod.env`: `CSRF_ALLOWED_ORIGINS=<tailnet origin>,https://<public name>` and
+   `GOOGLE_OAUTH_REDIRECT_URI=<tailnet callback>,https://<public name>/api/auth/google/callback`.
+4. `/opt/signal/deploy/.env`: `SIGNAL_PUBLIC_DOMAIN=<public name>`,
+   `SIGNAL_CADDY_DATA_DIR=/srv/signal/caddy`, `COMPOSE_PROFILES=worker,public`.
+5. After `git pull` in `/root/signal-src`: `sudo bash deploy/host/bootstrap.sh --admin-user ubuntu --public-web`
+   (creates `/srv/signal/caddy`, opens 80/443 in ufw).
+6. Release as usual (`stage <sha>` → owner checks → `deploy <sha>`); the deploy starts caddy,
+   which fetches the certificate on first start.
+
+**Turning it off:** remove `public` from `COMPOSE_PROFILES`, `docker compose ... stop caddy`, re-run
+`bootstrap.sh` without `--public-web`. The tailnet name keeps working throughout.

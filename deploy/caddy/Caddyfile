@@ -1,0 +1,66 @@
+# Signal Sports public front door (#652). The contract is docs/DEPLOYMENT.md §19.
+#
+# Caddy terminates TLS for the PUBLIC name (Let's Encrypt, automatic renewal)
+# and forwards to the same nginx `web` container the tailnet name uses. The
+# tailnet path (Tailscale Serve -> 127.0.0.1:8080) never passes through here
+# and stays unrestricted; this vhost only exposes what a reader's browser needs.
+#
+# What stays tailnet-only is enforced below and checked against the app's route
+# inventory by backend/tests/test_public_proxy_policy.py: a new /api route is
+# hidden from the public until it is added to the list deliberately.
+
+{
+	# No admin API, no saved config: the file below is the whole config.
+	admin off
+	persist_config off
+	servers {
+		# No HTTP/3: only 80/tcp and 443/tcp are published.
+		protocols h1 h2
+	}
+}
+
+{$SIGNAL_PUBLIC_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		# Invite-only app on a discoverable name (certificate transparency):
+		# keep it out of search engines.
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		-Server
+	}
+
+	respond /robots.txt "User-agent: *
+Disallow: /
+" 200
+
+	# Everything under /api (and FastAPI's docs) is tailnet-only, EXCEPT what
+	# the reader app calls. One `not path` per line (lines are ANDed).
+	@tailnet_only {
+		path /api /api/* /docs /docs/* /redoc /redoc/* /openapi.json
+		not path /api/status
+		not path /api/auth/*
+		not path /api/me/*
+		not path /api/taxonomy/catalog
+		not path /api/calibration/items
+		not path /api/calibration/preview
+		not path /api/calibration/apply
+		not path /api/calibration/responses/*
+		# Admin product surface (view-as feed, results, learning; signup
+		# approval from the owner's phone). Admin-gated by the app.
+		not path /api/profiles
+		not path /api/profiles/*
+		not path /api/feed/*
+		not path /api/results/*
+		not path /api/feedback
+		not path /api/feedback/*
+		not path /api/learning/*
+		not path /api/admin/signups
+		not path /api/admin/signups/*
+	}
+	# Ops inside an otherwise public prefix.
+	@ops path /api/results/sync /api/results/sync/*
+	respond @tailnet_only 404
+	respond @ops 404
+
+	encode zstd gzip
+	reverse_proxy web:8080
+}

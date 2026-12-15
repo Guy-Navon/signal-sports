@@ -242,17 +242,18 @@ def _hosted_google_checks(errors: list[str], warnings: list[str]) -> None:
 
     from app.services import google_oauth
 
-    redirect = os.environ.get("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
-    if redirect and not redirect.lower().startswith("https://"):
+    # One URI per origin the app is served on (comma-separated, #652).
+    redirects = google_oauth.redirect_uris()
+    if any(not r.lower().startswith("https://") for r in redirects):
         errors.append("GOOGLE_OAUTH_REDIRECT_URI must be https://")
     if google_oauth.partially_configured():
         warnings.append(
             "Google sign-in is partially configured (set GOOGLE_OAUTH_CLIENT_ID, "
             "GOOGLE_OAUTH_CLIENT_SECRET and GOOGLE_OAUTH_REDIRECT_URI, or none); it stays disabled")
-    if redirect:
+    allowed = {o.strip() for o in os.environ.get("CSRF_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+    for redirect in redirects:
         parsed = urlparse(redirect)
         origin = f"{parsed.scheme}://{parsed.netloc}"
-        allowed = {o.strip() for o in os.environ.get("CSRF_ALLOWED_ORIGINS", "").split(",") if o.strip()}
         if origin not in allowed:
             warnings.append(f"GOOGLE_OAUTH_REDIRECT_URI's origin {origin} is not in CSRF_ALLOWED_ORIGINS")
 

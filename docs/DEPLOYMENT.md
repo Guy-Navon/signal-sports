@@ -1,13 +1,14 @@
 # Deployment — the hosted stack
 
-**Status: implemented and validated in CI only.** The images build and pass an isolated smoke
-test in GitHub Actions, and `deploy/host/bootstrap.sh` is rehearsed on a fresh Ubuntu runner.
-**Nothing has run on a real host yet**: no server exists, no image has been published, and the
-live system still runs on the owner's PC. Decided (#267, 2026-12-11): topology B (a small x86
-VM for prod on Docker Compose; dev stays local, Codespaces optional), backups on Backblaze B2,
-GitHub Free with no payment method, private access over Tailscale. The provider is the owner's
-purchase; the 2026-12-11 cost re-check is on #268. This file describes only what exists in the
-repository and is the same for any provider.
+**Status: LIVE since 2026-12-15** (cutover, #269). The product runs on one hosted VM (OVHcloud
+VPS-1, Ubuntu 24.04) with this Compose stack, private over Tailscale; the owner's PC no longer runs
+it and keeps only the frozen pre-cutover corpus as the rollback point. The live host, its layout
+and how it is operated: **§18**. Everything else in this file is the provider-agnostic contract,
+also rehearsed in CI (images + smoke test, `bootstrap.sh` on a fresh runner, deploy/rollback,
+backup/restore). **Not live yet:** the nightly off-host backup (§7; blocked on #639) and alerting
+(§8; #634). Decisions (#267, 2026-12-11): topology B (one small x86 VM on Compose; dev stays
+local, Codespaces optional), backups on Backblaze B2, GitHub Free with no payment method,
+private access over Tailscale.
 
 This is the living contract for running Signal outside the PC (milestone 13, #263). The plan
 stays the reasoning; this file is the "how".
@@ -191,7 +192,8 @@ and a same-origin admin login accepted **through the proxy**; the DB owned by ui
 worker healthy, stopping on SIGTERM, exiting 0 and recording `stopped` **without running a
 cycle** (no source is fetched); and `DEPLOY_ENV=hosted` refusing `ALLOW_DEV_RESET`.
 
-**Publishing.** First run 2026-12-11 (`b39b827`): the packages pushed by this workflow
+**Publishing.** Manual (`publish-images.yml`, `confirm=publish`, `main` only) for every release;
+first run 2026-12-11 (`b39b827`), the live release since 2026-12-15 is `a100f57`: the packages pushed by this workflow
 **inherited the public repository's visibility** and pull anonymously, so the host needs no
 token. The images contain code only, no secrets, and the source is public anyway. To make them
 private instead, switch each package's visibility in its GitHub settings and give the host a
@@ -203,9 +205,14 @@ packages are free under every plan.
 
 **Implemented and rehearsed end to end in CI on a throwaway stack** (`deploy/rehearse-backup-restore.sh`
 in `images.yml`: real Docker, real `age`, a local "off-host" directory and a fake monitor).
-**Never run against B2, a real host or the real corpus.** The B2 path is tested with mocked
-HTTP only [A]. The backup target (B2 or R2) and who keeps the offline key are owner decisions
-(HOSTING_PLAN §18).
+**Not yet run against B2.** On the live host (2026-12-15) `OFFSITE_TARGET=b2:<bucket>` is set and
+the bucket exists (private, Object Lock governance 14 days), but `signal-backup.timer` stays
+**disabled** until #639: the B2 web UI's "Write Only" key carries `deleteFiles`,
+`bypassGovernance` and more, which `offsite_upload.py` rightly refuses, so a `writeFiles`-only key
+must be created with the master key (script on #639); and the owner's age 1.4 defaults to
+post-quantum `age1pq1…` recipients, which the host's age 1.1.1 cannot use, so the recipient must
+be classic (`age-keygen -pq=false`). Decided (#267): B2, the owner keeps the offline key. Local
+copies: every deploy writes a verified `backups/pre-deploy_<sha12>_<UTC>.db` on the host.
 
 ### 7.1 What runs where
 
@@ -419,6 +426,9 @@ container (`docker compose exec api python scripts/set_user_password.py ...`).
 
 ## 11. Host setup checklist (#268)
 
+**Done on the live host 2026-12-11 → 12-15** (steps 1–6; the ingestion trial of step 7 was replaced
+by the cutover itself, §12). Kept as the procedure for a new or rebuilt host.
+
 Provider-agnostic: any x86 VM with Ubuntu 24.04 LTS, ≥ 2 GB RAM, ≥ 20 GB disk and a public IPv4.
 **IPv4 is required**: on 2026-12-11 Sport5, ONE's API, Walla, Israel Hayom, ESPN, Bamboo, ghcr.io,
 github.com and B2's API (`api.backblazeb2.com`) published no AAAA record, so an IPv6-only VM
@@ -514,6 +524,13 @@ repository.
 
 ## 12. Cutover runbook (#269; owner-run)
 
+**Done 2026-12-15 01:32–01:42Z** with the owner's approval: PC worker stopped between cycles and the
+PC demo task disabled; `final_20261215T013242Z.db` taken `--expect-quiescent` (14,315 articles,
+integrity and FKs ok); copied over Tailscale; `restore.sh verify` with the manifest on the host
+(same sha256, same per-table counts); `restore.sh apply --confirm`; worker enabled and `resume`;
+first host cycle succeeded. Telegram stayed off. Evidence: #269. Kept as the procedure for a
+rollback or a move to another host.
+
 **One corpus, one writer**: at no moment may the PC and the host both run a worker or accept
 writes against their own copy.
 
@@ -562,7 +579,10 @@ writes against their own copy.
 5. Images are built in CI, never on the host, and deployed by digest.
 6. Dev environments hold no production credential (HOSTING_PLAN §9).
 
-## 14. MVP: one reader on a phone (provider-agnostic, nothing done)
+## 14. MVP: one reader on a phone (provider-agnostic)
+
+**Path B is the live reality since 2026-12-15** (§18); path A below is history. The invited
+reader is still to be set up (an account with `create_user.py` or the signup allowlist).
 
 Goal: one invited reader (the owner's father) opens the feed on his phone every day. This is
 the configuration and the order of steps for **either** path. Nothing here was run, bought
@@ -749,9 +769,10 @@ addressed here):
 
 ## 16. Not done yet
 
-Everything above is repository preparation. Still open: the owner's accounts and the VM
-(#268), the first image publication, the host checks of §11, the hosted LLM switch on the host
-(#262), the cutover (#269) and the 7-day observation (HOSTING_PLAN §15).
+As of 2026-12-15: the nightly off-host backup and a restore drill from B2 (§7; #639 → #266);
+alerting (§8; #634); the 48-hour no-gap acceptance of the cutover (#269); SMTP for password reset
+and verification mail (#333); the Google OAuth redirect URI for the tailnet origin in the Google
+console (owner); the hosted-model evaluation (#262); dev snapshots (#270).
 
 ## 17. Public read-only demo (#458)
 
@@ -861,7 +882,7 @@ name belongs in git.
 └────────────────────────────────────────────────────────────────────────────────────────┘
         │ outbound only
         ├─► news sources (Walla, Israel Hayom, Ynet, ONE API, Sport5)  ├─► Groq LLM
-        ├─► results providers (EuroLeague, Winner, Bamboo, TheSportsDB; ESPN blocked → #635)
+        ├─► results providers (ESPN via site.web.api #635, EuroLeague, Winner, Bamboo, TheSportsDB)
         ├─► Firebase Hosting (public demo, hourly)   ├─► GHCR (images)   └─► B2 (pending #639)
 ```
 
@@ -874,3 +895,5 @@ name belongs in git.
 | Data | `/srv/signal/prod/data`: the corpus, `backups/` (pre-deploy copies), `demo-export/`, `pre-restore-*` (the empty staging DB moved aside at cutover) |
 | Logs | `docker compose logs <service>` (json-file, rotated 5 × 10 MB); `journalctl -u signal-demo` |
 | Off-host backups | **Not yet** (#639 → #266). Until then the PC's cutover snapshot is the only copy outside the host |
+| Email | `MAIL_BACKEND=smtp` with no SMTP server: nothing is sent (#333) |
+| Sign-in | Password; Google configured for the tailnet origin (redirect URI to be added in the Google console). Signup closed |

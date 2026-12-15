@@ -131,10 +131,11 @@ npm run preview:demo
 ```
 
 Open `http://127.0.0.1:4174/demo.html`. Data reflects the last successful export;
-missing details stay unavailable. The hourly Windows publishing task is separate
-from browser reads and uses the main local checkout, not a GitHub fetch.
-[Deployment](../docs/DEPLOYMENT.md) documents Firebase publishing and
-`scripts/demo-publish.ps1`; building or opening a PR does not publish either site.
+missing details stay unavailable. The live demo is published hourly from the
+host: the web image carries the built `dist-demo` and `deploy/demo-publish.sh`
+uploads it with a fresh export ([Deployment](../docs/DEPLOYMENT.md) §17). The
+PC's `scripts/demo-publish.ps1` is retired. Building or opening a PR does not
+publish either site; a release is deployed with its images.
 
 ## Scripts and verification
 

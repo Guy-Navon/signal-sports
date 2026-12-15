@@ -155,24 +155,24 @@ flowchart LR
 ### Runtime topology
 
 ```
-Phone ──Tailscale Serve (HTTPS)──┐
-Desktop browser ─────────────────┤
+Phone / desktop (Tailscale) ──HTTPS, tailnet only──┐
+                                                   ▼
+ One VPS, Docker Compose (images from GHCR, pinned by digest)
+   web     nginx: the built React app + same-origin proxy of /api
                                  ▼
-          Vite :5173  (React app; proxies /api)
-                                 ▼
-          API   uvicorn app.main:app :8000      serves requests, never schedules
+   api     uvicorn app.main:app :8000      serves requests, never schedules
                                  │
-                 SQLite (WAL)  backend/data/signal_sports.db
+                 SQLite (WAL)  /srv/signal/prod/data/signal_sports.db
                                  │
-          Worker  python -m app.worker          5-min cycles behind a durable lease
+   worker  python -m app.worker            5-min cycles behind a durable lease
                                  │
           LLM (Groq, OpenAI-compatible)   results providers   Telegram Bot API (off)
 
-Public demo:  read-only export of guy's feed → static JSON → Firebase Hosting
-Hosted stack: Docker Compose on a VPS, tailnet-only (first deploy 2026-12-11, empty DB)
+Public demo:  hourly on the host: read-only export of guy's feed → Firebase Hosting
 ```
 
-This is the owner's Windows PC today (`DEPLOY_ENV=local`). The API and the worker are separate
+This runs on one VPS since 2026-12-15 (`DEPLOY_ENV=hosted`); development runs the same processes
+locally (Vite + uvicorn) on a copy of the data. The API and the worker are separate
 processes sharing one SQLite file in WAL mode. The worker takes a **single-flight lease** row before each cycle, so a restart or a second worker cannot run
 overlapping cycles. A heartbeat row (`worker_status`) shows whether the worker is alive.
 
@@ -411,8 +411,8 @@ disagreements are treated as rating noise.
 | Classification | Rules first, then an optional LLM behind guardrails: `openai_compat` (Groq `gpt-oss-20b` in production), Ollama, Gemini or `disabled` |
 | Results | Per-competition routing: ESPN (NBA), the EuroLeague's official feed (EuroLeague, EuroCup), Ligat Winner (Israeli basketball and cups), Bamboo (Israeli Premier League); TheSportsDB for everything else and as the fallback when a route goes stale |
 | Push | Telegram Bot API (delivery off) |
-| Packaging | Public Docker images on GHCR and a Compose stack; first deployed to a VPS on 2026-12-11 (empty DB) |
-| Public demo | Static, read-only export on Firebase Hosting |
+| Packaging | Public Docker images on GHCR and a Compose stack on a VPS (live since 2026-12-15); deploys by digest with automatic rollback |
+| Public demo | Static, read-only export on Firebase Hosting, published hourly from the host |
 
 ## What's inside
 
@@ -488,7 +488,7 @@ signal-sports/
 │   ├── scripts/     corpus tools: gates, census, rerun diff, demo export, reviewed correction scripts
 │   └── tests/
 ├── deploy/          hosted-stack Compose, host bootstrap, deploy/backup/restore scripts
-├── scripts/         worker.ps1 (start/stop/status), check.ps1, preview.ps1, demo-publish.ps1
+├── scripts/         check.ps1, preview.ps1, dev.sh; worker.ps1 / demo-publish.ps1 (PC, retired)
 ├── docs/            contracts, current state, QA evidence
 └── .claude/skills/  Claude Code project workflows
 ```
@@ -501,8 +501,8 @@ python -m venv .venv
 .venv\Scripts\python -m pip install --require-hashes -r requirements.lock
 .venv\Scripts\python -m uvicorn app.main:app --reload        # http://127.0.0.1:8000/docs
 
-# scheduler worker (from the repo root; needs SCHEDULER_ENABLED=true in backend/.env)
-powershell -File scripts\worker.ps1            # starts it; -Status / -Stop
+# scheduler worker (from backend/, on a copy of the data; the live worker runs on the host)
+.venv\Scripts\python -m app.worker                            # needs SCHEDULER_ENABLED=true
 
 # frontend (from frontend/)
 npm ci
@@ -521,21 +521,23 @@ Details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/R
 
 ## Status and limitations
 
-As of 2026-12-13:
+As of 2026-12-15:
 
-- **Runs on the owner's Windows PC.** The worker ingests every 5 minutes. It stopped on
-  2026-12-12 and was restarted on 2026-12-13; nothing restarts it automatically yet.
-- **Moving to a host has started.** A small VPS is bootstrapped, SSH is reachable only over
-  Tailscale, and the first deploy ran on 2026-12-11 with an empty database and the LLM off
-  ([DEPLOYMENT.md](docs/DEPLOYMENT.md), [#268](https://github.com/Guy-Navon/signal-sports/issues/268)).
-  Secrets, encrypted backups and the move of the real database
-  ([#269](https://github.com/Guy-Navon/signal-sports/issues/269)) are still to do.
-- **The hosted beta will be private.** Sign-up will need the owner's approval.
+- **Runs on a VPS since 2026-12-15.** API, web and the worker run in Docker Compose on one
+  small VM, private over Tailscale; the phone and the desktop reach it only through the tailnet.
+  The worker ingests every 5 minutes and restarts with Docker. The real database moved with a
+  matching hash and row counts ([DEPLOYMENT.md](docs/DEPLOYMENT.md) §18,
+  [#269](https://github.com/Guy-Navon/signal-sports/issues/269)).
+- **Not finished:** the nightly encrypted off-host backup is built but not running yet
+  ([#639](https://github.com/Guy-Navon/signal-sports/issues/639)), and nothing alerts when
+  ingestion stops ([#634](https://github.com/Guy-Navon/signal-sports/issues/634)).
+- **The hosted beta is private.** Sign-up is closed; accounts need the owner's approval.
 - **The public demo** ([signal-sports-demo.web.app](https://signal-sports-demo.web.app)) is
-  read-only. Its hourly republish was turned off on 2026-12-11, so it shows its last snapshot.
-- **Telegram push is off** since 2026-09-13. The last real push was on 2026-07-24. Push precision
-  must be fixed before it comes back ([#618](https://github.com/Guy-Navon/signal-sports/issues/618)).
-- **Real usage is close to zero**: 6 accounts and 9 feedback events ever, the last on 2026-10-26.
+  read-only and republished every hour from the host.
+- **Telegram push is off** since 2026-09-13. The last real push was on 2026-07-24. Wrong trade
+  pushes were fixed on 2026-12-13 ([#618](https://github.com/Guy-Navon/signal-sports/issues/618));
+  turning it back on is [#251](https://github.com/Guy-Navon/signal-sports/issues/251).
+- **Real usage is close to zero**: 6 accounts and 10 feedback events ever.
   The feedback-learning loop has never run on real usage.
 - **The census gate is red** since 2026-11-18 (feed-or-higher recall 72.5% against a 73.9%
   baseline, [#583](https://github.com/Guy-Navon/signal-sports/issues/583)).

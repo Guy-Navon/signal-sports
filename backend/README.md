@@ -80,10 +80,12 @@ classification default to disabled; deterministic classification still runs.
 Clustering defaults off in code; the example environment explicitly enables it.
 Feed freshness defaults off (a 36-hour window when enabled).
 
-On the owner's Windows checkout, run `powershell -File scripts\worker.ps1` from
-the repository root to manage the detached worker and Ollama (`-Status`,
-`-Stop`). This helper is separate from the portable worker command. Check its
-status after a reboot. See [Scheduler](../docs/SCHEDULER.md) for settings,
+The live worker runs on the hosted VPS since 2026-12-15 (the Compose service
+`worker`; [Deployment](../docs/DEPLOYMENT.md) §18). On the owner's Windows
+checkout, `powershell -File scripts\worker.ps1` now only reports status or
+stops a local worker; it refuses to start one unless `-RollbackHostStopped`
+is given (one corpus, one writer). Locally, run `python -m app.worker` only
+against a copy of the data. See [Scheduler](../docs/SCHEDULER.md) for settings,
 ownership and recovery, and [Notifications](../docs/NOTIFICATIONS.md) for delivery.
 
 ## API surfaces

@@ -1,5 +1,11 @@
 # Mobile Remote Access (Tailscale Serve)
 
+> **Since 2026-12-15 the phone reaches the hosted VPS, not the PC** (cutover #269). On the host,
+> `tailscale serve --bg 8080` fronts nginx on `127.0.0.1:8080` (HTTPS, tailnet only; never
+> Funnel); the phone opens `https://<host>.<tailnet>.ts.net` and must be signed in to the same
+> tailnet as the host (the owner's account). Map: [DEPLOYMENT.md](DEPLOYMENT.md) §18. The PC
+> setup below is kept for local development on a copy of the corpus; it is never the live app.
+
 Part of the Private Mobile Access initiative (#16). This is the first working remote-access
 setup: the owner's phone reaches the exact same dev-machine app — real backend, real SQLite
 data, the same configured LLM provider — over a private connection, from anywhere. It is **not** a production

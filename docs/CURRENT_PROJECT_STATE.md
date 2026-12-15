@@ -1,7 +1,7 @@
 # Signal Sports — Current Project State
 
-**Verified 2026-12-13** against `main` (`f487933`), the running worker, the live corpus (read
-only) and GitHub issues. This is the cold-start orientation for an agent or human with no
+**Verified 2026-12-15** against `main`, the live host (read only) and GitHub issues. **Since
+2026-12-15 everything runs on the hosted VPS, not on the owner's PC** (cutover #269). This is the cold-start orientation for an agent or human with no
 conversation history. It states what is true now and points to the contract docs for detail; it
 does not repeat them. Product intent and working rules are in [../CLAUDE.md](../CLAUDE.md); the
 doc index is [README.md](README.md). The previous, longer version of this file (with the
@@ -9,7 +9,8 @@ milestone-13 planning narrative) is archived as
 [archive/CURRENT_PROJECT_STATE_2026-11-16.md](archive/CURRENT_PROJECT_STATE_2026-11-16.md).
 
 Runtime facts below carry their verification date. Re-check before relying on them:
-`powershell -File scripts\worker.ps1 -Status`, a read-only DB query, `gh issue list`.
+on the host `ssh deploy@<host> status`, a read-only DB query through a one-off backend
+container, `gh issue list` ([DEPLOYMENT.md](DEPLOYMENT.md) §18).
 
 ---
 
@@ -17,14 +18,16 @@ Runtime facts below carry their verification date. Re-check before relying on th
 
 | Area | State (verified 2026-12-13) |
 |---|---|
-| Where it runs | **The owner's Windows PC**, `DEPLOY_ENV=local`. Phone access over Tailscale Serve ([MOBILE_REMOTE_ACCESS.md](MOBILE_REMOTE_ACCESS.md)). **A hosted VPS exists** (OVHcloud VPS-1, Gravelines; #268): bootstrapped, SSH reachable only over Tailscale, first deploy of `b39b827` on an **empty DB** with the LLM off and no worker (2026-12-11). Secrets, B2 backups and the move of the real DB (#269, owner-approved step) are still to do ([DEPLOYMENT.md](DEPLOYMENT.md)) |
-| Worker | **Running** on the PC since 2026-12-13 14:27 (local time) on `f487933`. It had stopped on 2026-12-12 05:45 and was restarted 2026-12-13 05:13. Nothing restarts it automatically. Restart it **only between cycles** (lease free): a mid-cycle stop stalls ingestion ~30 min until the stale lease is taken over |
-| API + Vite | **Not running** at the check (ports 8000/5173 closed). Nothing starts them at boot |
-| Public demo | **Live** at signal-sports-demo.web.app: guy's feed and scores, read-only. The hourly Windows task `SignalSportsDemoPublish` was disabled 2026-12-11 and **re-enabled 2026-12-13** (owner request); last publish 2026-12-13 14:28 ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
+| Where it runs | **The hosted VPS** (OVHcloud VPS-1, Gravelines: 2 vCPU, 4 GB, 40 GB, Ubuntu 24.04), `DEPLOY_ENV=hosted`, Docker Compose. **Cut over 2026-12-15** (#269): the PC's corpus was frozen, copied with a matching sha256 and per-table counts, and installed on the host. Private: reachable only over Tailscale (SSH and the app); no public port. Map and operations: [DEPLOYMENT.md](DEPLOYMENT.md) §18 |
+| Release | `main` images from GHCR, pinned by digest; deployed with `ssh deploy@<host> deploy <sha>` (validate → backup → recreate → verify one cycle → automatic rollback on failure). Live release recorded in the host's `deploy/releases.log` |
+| Worker | **Running on the host** (container `worker`, profile on), every 300 s behind the DB lease; restarts with Docker (`unless-stopped`) and at boot. First host cycle 2026-12-15 01:42Z succeeded; 31 cycles succeeded, max gap 9 min (deploys) by 04:38Z. **The PC must never run its worker again** (one corpus, one writer) |
+| API + web | **Running on the host** (containers `api`, `web`); nginx serves the SPA and proxies `/api` on 127.0.0.1:8080, fronted by Tailscale Serve (HTTPS, tailnet only). Phone check passed 2026-12-15 (after #640 stream+gzip, #641 api memory 1.5 GB, #642/#436 debug feed on demand) |
+| Public demo | **Live**, published **from the host** hourly (`signal-demo.timer`, #636/#637; first publish 2026-12-15 03:24Z). The PC task `SignalSportsDemoPublish` is disabled and must stay so ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
+| Backups | Pre-deploy verified copies on the host only. **No off-host backup yet**: B2 bucket exists, a writeFiles-only key and a classic age recipient are pending (#639, #266). Rollback point: the PC's frozen cutover snapshot (`backend/data/cutover/final_20261215T013242Z.db`) |
 | Consumer UI | Milestone 15 "Signal UI" on `main` (PR #551); team mark on story rows (colours + jersey, #592, #600) |
 | LLM | `CLASSIFICATION_PROVIDER=openai_compat`, Groq `openai/gpt-oss-20b` since 2026-10-25, an interim choice ([qa/LLM_BAKEOFF_2026-10-25.md](qa/LLM_BAKEOFF_2026-10-25.md)); #262 open. The first cycle after a long stop hits Groq 429s (Sport5 rows fall back to rules) |
 | Sources | Walla, Israel Hayom, Ynet, Sport5 (override on; Google News sitemaps since 2026-11-30, #603), ONE (override on since 2026-11-01). English sources off |
-| Corpus | 13,818 articles, 2026-07 → today (a few earlier). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
+| Corpus | 14,329 articles on the host (2026-12-15), 2026-07 → today (a few earlier). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
 | Telegram push | **Off** since 2026-09-13; last real push 2026-07-24. Push precision was fixed before any re-enable (#618: trade pushes need a completed trade of the followed subject) |
 | Real usage | 6 accounts, 9 feedback events ever (last 2026-10-26). The learning loop has no real data |
 | Feed quality | Census gate on stored facts **fails** since 2026-11-18 on feed+ recall (72.5% vs 73.9%) and one extra ≥2-notch gap (#583); shown precision 95.8%; push precision 1/1 since #618. N05 passes (push 7/7) |
@@ -96,9 +99,13 @@ overrides) → per-user cluster collapse (card decision = max over visible membe
 
 ---
 
-## 3. Production configuration (the untracked `backend/.env`, verified 2026-11-17)
+## 3. Production configuration (host `/etc/signal/prod.env`, verified 2026-12-15)
 
-Only flags that differ from, or matter beyond, the defaults in `backend/.env.example`.
+Only flags that differ from, or matter beyond, the defaults in `backend/.env.example`. Ported
+from the PC's `backend/.env` at the cutover; secrets set on the host only (root 0600). Host-only
+values: `DEPLOY_ENV=hosted`, `AUTH_COOKIE_SECURE=true`, `AUTH_SIGNUP_ENABLED=false`,
+`CSRF_ALLOWED_ORIGINS`/`APP_PUBLIC_URL` = the tailnet HTTPS origin, Google sign-in redirect on that
+origin.
 
 | Flag | Value | Note |
 |---|---|---|
@@ -114,7 +121,7 @@ Only flags that differ from, or matter beyond, the defaults in `backend/.env.exa
 | `RETENTION_CLEANUP_ENABLED` | unset (false) | **Never enable on the real corpus** (deletes old rows; rated ones are protected, unrated history is not) |
 | `ALLOW_DEV_RESET` / `ALLOW_CORPUS_DB_RESET` | `false` | |
 | `MAIL_BACKEND` | `console` | Signup links are logged, not emailed; a real SMTP provider is #333 |
-| `DEPLOY_ENV` | unset (`local`) | Local mode on the corpus refuses fake LLM, retention and the auth bypass, and warns on dev-reset flags ([../AUDIT_REPORT.md](../AUDIT_REPORT.md) M2) |
+| `DEPLOY_ENV` | `hosted` | Refuses hosted-unsafe flags at startup and in the deploy preflight (`core/deploy_mode.py`) |
 | Source overrides (DB table `source_overrides`) | `sport5_sport` on, `one_sport` on, `sportando` off | Sport5's code default still says "pilot, disabled" (#395) |
 
 ---
@@ -346,8 +353,10 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.md](../backend/README.md),
 [../frontend/README.md](../frontend/README.md).
 
-- **Worker on the owner's PC:** `powershell -File scripts\worker.ps1 [-Status|-Stop]` — run
-  `-Status` first in any session that depends on fresh ingestion.
+- **Live runtime = the host** ([DEPLOYMENT.md](DEPLOYMENT.md) §18). Status: `ssh deploy@<host> status`
+  from the PC; admin shell: `ssh -i ~/.ssh/signal_admin ubuntu@<host>` over Tailscale.
+- **The PC's worker is retired:** `scripts\worker.ps1` must not start it (one writer). Its local
+  corpus is the frozen cutover copy.
 - **Preview a branch next to the live stack:** `scripts\preview.ps1 -Worktree <path>` copies the
   corpus into the worktree and starts an isolated API (:8010) and web app (:5180) with
   `DEPLOY_ENV=dev`, no scheduler, no LLM, and provider calls answering 503.
@@ -356,10 +365,10 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 - **Corpus safety:** back up before any write (`backend/scripts/backup_db.py`); run destructive or
   benchmark work only against a copy (`DATABASE_URL=sqlite:///./data/<copy>.db`); never delete
   `backend/data/signal_sports.db`.
-- **Demo publish:** `scripts\demo-publish.ps1` (scheduled hourly by `scripts\demo-schedule.ps1`;
-  run now with `Start-ScheduledTask -TaskName SignalSportsDemoPublish`).
-- **Worker restart:** check the lease first (`scheduler_lease.active_cycle_id` NULL, read-only)
-  and restart between cycles; never clear the lease by hand.
+- **Demo publish:** on the host, `signal-demo.timer` (hourly); now: `sudo systemctl start
+  signal-demo.service`; log: `journalctl -u signal-demo`.
+- **Worker restart:** the deploy script recreates it and waits for a cycle; by hand, between
+  cycles only (lease free); never clear the lease by hand.
 
 ---
 

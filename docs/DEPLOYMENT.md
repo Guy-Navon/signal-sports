@@ -829,3 +829,48 @@ old releases are pruned.
 **Headers.** Firebase's local hosting emulator does not apply the `firebase.json` headers, so
 check the CSP and cache headers on the deployed site (`curl -sD - -o NUL <url>`) after the first
 deploy.
+
+## 18. The live host (cut over 2026-12-15)
+
+Since #269 the product runs only here. The PC keeps a frozen copy of the corpus as the rollback
+point and must never run its worker again. Names below are placeholders: no IP, host or tailnet
+name belongs in git.
+
+```
+ Phone / PC (Tailscale client, owner's account)
+        │  HTTPS, tailnet only (Tailscale Serve; never Funnel)
+        ▼
+┌──────────────── OVHcloud VPS-1, Ubuntu 24.04, 2 vCPU / 4 GB / 40 GB ───────────────────┐
+│ ufw: inbound only on tailscale0 (+ 41641/udp); no public 22/80/443                     │
+│ sshd: keys only, no root, reached over Tailscale (admin user; deploy user = forced cmd)│
+│                                                                                        │
+│ tailscale serve :443 ──► 127.0.0.1:8080                                                │
+│   Docker Compose project "signal" (/opt/signal/deploy/compose.yaml, images by digest)  │
+│   ┌ web ─────────┐   ┌ api ──────────────┐   ┌ worker ─────────────────────┐            │
+│   │ nginx, uid101│──►│ uvicorn :8000     │   │ scheduler, every 300 s      │            │
+│   │ SPA + /api   │   │ no scheduler      │   │ lease, LLM gate, clustering,│            │
+│   │ proxy, gzip  │   │ 1.5 GB, uid 10001 │   │ results sync; 1 GB, uid10001│            │
+│   │ 128 MB       │   └────────┬──────────┘   └──────────┬──────────────────┘            │
+│   │ demo bundle at /usr/share/signal-demo (not served)  │                               │
+│   └──────────────┘            └──── SQLite (WAL) ───────┘                               │
+│                         /srv/signal/prod/data/signal_sports.db (bind mount, 10001, 0700)│
+│                                                                                        │
+│ systemd timers: signal-demo (hourly, ENABLED) · signal-backup (nightly, disabled until  │
+│   #639) · signal-devsnap (weekly, disabled)                                            │
+│ /etc/signal (root 0600): prod.env, backup.env, firebase-demo.json                      │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+        │ outbound only
+        ├─► news sources (Walla, Israel Hayom, Ynet, ONE API, Sport5)  ├─► Groq LLM
+        ├─► results providers (EuroLeague, Winner, Bamboo, TheSportsDB; ESPN blocked → #635)
+        ├─► Firebase Hosting (public demo, hourly)   ├─► GHCR (images)   └─► B2 (pending #639)
+```
+
+| What | Where / how |
+|---|---|
+| Containers ("pods") | 3, one Compose project: `web`, `api`, `worker` (`db` = Postgres groundwork, never started). All read-only root FS, `no-new-privileges`, all capabilities dropped, non-root, `restart: unless-stopped` |
+| Release | `ssh deploy@<host> validate|deploy|rollback|status <sha>` (§10); digests pinned in `/opt/signal/deploy/.env`; history in `deploy/releases.log`; each deploy takes a verified local DB copy to `data/backups/` first |
+| Host scripts | `/opt/signal/deploy` = the repo's `deploy/` + `firebase.json`, refreshed by re-running `bootstrap.sh` from `/root/signal-src` after `git pull` (a locked host stays locked) |
+| Settings | `/etc/signal/prod.env` (app; secrets set on the host only), `backup.env`, `firebase-demo.json` |
+| Data | `/srv/signal/prod/data`: the corpus, `backups/` (pre-deploy copies), `demo-export/`, `pre-restore-*` (the empty staging DB moved aside at cutover) |
+| Logs | `docker compose logs <service>` (json-file, rotated 5 × 10 MB); `journalctl -u signal-demo` |
+| Off-host backups | **Not yet** (#639 → #266). Until then the PC's cutover snapshot is the only copy outside the host |

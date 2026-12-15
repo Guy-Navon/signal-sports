@@ -67,11 +67,14 @@ Phone/desktop ── Vite dev server :5173 (React; proxies /api, /health)
   Preference V2 scoring (visibility tiers → affinity layers → learned adjustments → overrides) →
   per-user cluster collapse (card decision = max over visible members).
 - **Public demo** (signal-sports-demo.web.app): `backend/scripts/export_demo_snapshot.py` exports
-  guy's feed read-only to static JSON; `scripts/demo-publish.ps1` builds `frontend` `build:demo`
-  and deploys to Firebase Hosting (hourly Windows task). The demo bundle must stay read-only and
+  guy's feed read-only to static JSON; on the host `deploy/demo-publish.sh` (hourly
+  `signal-demo.timer`) takes the bundle built into the web image and uploads it to Firebase Hosting
+  (`deploy/firebase_publish.py`). The demo bundle must stay read-only and
   scores-only — CI enforces it with `npm run check:demo-bundle`.
-- **Runtime today** is the owner's Windows PC (`DEPLOY_ENV=local`). Hosted deployment (Docker
-  Compose, `deploy/`) is prepared and CI-rehearsed; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Runtime today is the hosted VPS** (since the 2026-12-15 cutover, #269): Docker Compose
+  (`web`, `api`, `worker`), `DEPLOY_ENV=hosted`, private over Tailscale; deploys by digest with
+  `ssh deploy@<host> deploy <sha>`. Map and operations: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §18.
+  The PC keeps a frozen corpus copy and must never run its worker again (`worker.ps1` refuses).
 
 ## Stack
 
@@ -136,8 +139,8 @@ npm run lab            # design lab
 npm run capture:ui     # browser harness (needs Chrome)
 ```
 Repo root: `powershell -File scripts\check.ps1` (backend tests + frontend lint/typecheck/test/build;
-CI additionally runs the lock check and the demo build/guard). Owner's machine:
-`powershell -File scripts\worker.ps1 -Status` before touching the worker.
+CI additionally runs the lock check and the demo build/guard). Live runtime: `ssh deploy@<host>
+status` from the PC (the local `backend/data/signal_sports.db` is the frozen pre-cutover copy).
 
 Dependencies: `requirements.txt` holds ranges; installs use the hash-pinned `requirements.lock`
 (CI fails if they drift — regenerate per the lock header, in its own PR).

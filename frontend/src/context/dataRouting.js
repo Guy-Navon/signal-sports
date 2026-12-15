@@ -1,3 +1,5 @@
+import { awaitingApproval } from "./authView";
+
 // Pure data-routing decisions for the consumer/QA split (User Platform PR 5,
 // #53). AppContext consumes these; extracted so the split contract is
 // unit-testable in the repo's node-environment vitest setup.
@@ -42,6 +44,9 @@ export function productShowsProfileSwitcher(view) {
 export function backendFetchesBlocked({ isBackendMode, authStatus, authEnforced, user }) {
   if (!isBackendMode) return false;
   if (authStatus === "loading") return true;
+  // #653: an account awaiting the owner's approval gets 403 on every product
+  // route, so the app stays quiet and shows only the waiting screen.
+  if (awaitingApproval(user)) return true;
   return Boolean(authEnforced && !user);
 }
 

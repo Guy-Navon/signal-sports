@@ -33,6 +33,7 @@ from app.core.csrf import CSRFMiddleware
 from app.core.config import settings
 from app.core.security_deps import require_admin, validate_auth_startup_config
 from app.api import (
+    routes_admin,
     routes_auth,
     routes_me,
     routes_health,
@@ -101,6 +102,8 @@ def router_includes() -> list[RouterInclude]:
         RouterInclude(routes_translation.router, "/api", ("translation",), admin),
         RouterInclude(routes_classify.router, "/api", ("classify",), admin),
         RouterInclude(routes_dev.router, "/api", ("dev",), admin),
+        # Owner approval of self-service signups (#653).
+        RouterInclude(routes_admin.router, "/api", ("admin",), admin),
     ]
 
 

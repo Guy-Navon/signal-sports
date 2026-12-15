@@ -1,3 +1,5 @@
+import { awaitingApproval } from "./authView";
+
 // Pure routing decisions for the onboarding state machine (User Platform
 // PR 4, #52; extended by Explicit Interests, #82). States are DERIVED,
 // never stored:
@@ -31,6 +33,13 @@ export function onboardingState(view) {
 
 // Where should the router send this visitor? null = stay put.
 export function onboardingRedirect(view, pathname) {
+  // Owner approval (#653) comes before everything: a waiting account sees
+  // only /pending, and an approved one never lingers there.
+  if (view.authEnforced && view.user) {
+    const waiting = awaitingApproval(view.user);
+    if (waiting) return pathname === "/pending" ? null : "/pending";
+    if (pathname === "/pending") return "/";
+  }
   if (view.user?.role === "admin") return null; // ops identity, not the consumer funnel
   const state = onboardingState(view);
   const inInterests = ["/preferences", "/preferences/", "/interests"].includes(pathname);

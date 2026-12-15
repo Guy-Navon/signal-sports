@@ -44,7 +44,7 @@ from app.api.routes_learning import (
 from app.api.routes_profiles import get_profile, put_profile
 from app.api.routes_results import ResultsResponse, get_results_for_user, get_detail_for_user
 from app.results.models import GameDetailResponse
-from app.core.security_deps import require_user
+from app.core.security_deps import require_account, require_user
 from app.db.database import get_session
 from app.db.orm_models import UserRow
 from app.ingestion.orchestration import last_successful_cycle, worker_liveness
@@ -467,7 +467,7 @@ def me_delete_account(
     payload: MeDeleteAccountRequest,
     request: Request,
     response: Response,
-    user: UserRow = Depends(require_user),
+    user: UserRow = Depends(require_account),
     session: Session = Depends(get_session),
 ):
     """Delete the account and exactly its own personalization rows (hard
@@ -514,7 +514,7 @@ def me_delete_account_google_start(
     payload: MeGoogleDeleteStartRequest,
     request: Request,
     response: Response,
-    user: UserRow = Depends(require_user),
+    user: UserRow = Depends(require_account),
     session: Session = Depends(get_session),
 ):
     """Begin confirming the deletion of a Google-only account (#331): a newly

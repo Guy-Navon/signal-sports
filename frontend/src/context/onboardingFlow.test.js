@@ -131,3 +131,23 @@ describe("firstUnansweredItemId", () => {
     expect(firstUnansweredItemId(items, { a: "x", b: "x", c: "x" })).toBe(null);
   });
 });
+
+describe("owner approval (#653)", () => {
+  const waiting = (status) => ({
+    authEnforced: true,
+    user: { id: "usr_p", role: "user", approval_status: status },
+    onboarding: { completed: false, calibration: { answered: 0 }, interests: { completed: false, selected: 0 } },
+  });
+
+  it.each(["pending", "rejected"])("a %s account sees only /pending", (status) => {
+    for (const path of ["/", "/welcome", "/preferences", "/results", "/account"]) {
+      expect(onboardingRedirect(waiting(status), path)).toBe("/pending");
+    }
+    expect(onboardingRedirect(waiting(status), "/pending")).toBe(null);
+  });
+
+  it("an approved account leaves /pending and enters the funnel", () => {
+    expect(onboardingRedirect(waiting("approved"), "/pending")).toBe("/");
+    expect(onboardingRedirect(waiting(null), "/")).toBe("/welcome");
+  });
+});

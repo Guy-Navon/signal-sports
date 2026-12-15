@@ -71,6 +71,10 @@ def _apply_migrations(eng) -> None:
         # Email ownership verification (Slice A): NULL = never proven.
         ("users", "email_verified_at",            "TEXT"),
         ("users", "email_verified_method",        "TEXT"),
+        # Owner approval of self-service signups (#653): NULL = approved.
+        ("users", "approval_status",              "TEXT"),
+        ("users", "approval_decided_at",          "TEXT"),
+        ("users", "approval_decided_by",          "TEXT"),
         # Account-bound Google attempts (#331).
         ("oauth_pending", "user_id",              "TEXT"),
         ("oauth_pending", "session_hash",         "TEXT"),

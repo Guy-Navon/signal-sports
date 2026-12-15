@@ -62,6 +62,9 @@ class AuthUser(BaseModel):
     last_login_at: str | None
     # NULL for accounts created before verification existed (never proven).
     email_verified_at: str | None = None
+    # Owner approval (#653): None = approved; "pending" / "rejected" accounts
+    # see only the waiting screen.
+    approval_status: str | None = None
     # False for accounts created through Google (no password to change).
     has_password: bool = True
     # The connected Google account's email (#330); reported by

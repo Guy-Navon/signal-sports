@@ -1,4 +1,4 @@
-import { Rss, Settings, Sliders, BarChart2, Database, Bug, FlaskConical, Terminal } from "lucide-react";
+import { Rss, Settings, Sliders, BarChart2, Database, Bug, FlaskConical, Terminal, UserCheck } from "lucide-react";
 
 // Product area — the consumer experience.
 export const PRODUCT_NAV_ITEMS = [
@@ -21,6 +21,8 @@ export const OPS_NAV_ITEMS = [
   { path: "/sources", label: "מקורות", icon: Database },
   { path: "/debug", label: "דיבאג", icon: Bug },
   { path: "/llm-qa", label: "QA LLM", icon: FlaskConical, backendOnly: true },
+  // Owner approval of new accounts (#653).
+  { path: "/signups", label: "הצטרפות", icon: UserCheck, backendOnly: true },
 ];
 
 export const OPS_PATHS = OPS_NAV_ITEMS.map((item) => item.path);

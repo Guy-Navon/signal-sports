@@ -29,7 +29,7 @@ _GUARDED_ENV = (
     "CSRF_ALLOWED_ORIGINS", "RETENTION_CLEANUP_ENABLED", "TELEGRAM_NOTIFICATIONS_ENABLED",
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "SCHEDULER_ENABLED", "SIGNAL_PROD_DATA_DIRS",
     "MAIL_BACKEND", "APP_PUBLIC_URL", "SMTP_HOST", "MAIL_FROM", "AUTH_SIGNUP_ALLOWED_EMAILS",
-    "ALLOW_UNSAFE_LOCAL_CORPUS", "WEB_CONCURRENCY",
+    "ALLOW_UNSAFE_LOCAL_CORPUS", "WEB_CONCURRENCY", "AUTH_SIGNUP_APPROVAL_REQUIRED",
 )
 
 
@@ -204,6 +204,23 @@ def test_hosted_warns_on_weak_settings(env):
     assert "AUTH_SIGNUP_ENABLED" in warnings
     assert "CSRF_ALLOWED_ORIGINS" in warnings
     assert "RETENTION_CLEANUP_ENABLED" in warnings
+
+
+def test_hosted_open_signup_with_approval_is_only_a_warning(env):
+    # #653: open signup is acceptable on a host while every new account waits
+    # for the owner's approval (the code default).
+    _hosted_ok(env)
+    env.setenv("AUTH_SIGNUP_ENABLED", "true")
+    warnings = " | ".join(validate_deploy_startup_config())
+    assert "approval" in warnings
+
+
+def test_hosted_refuses_open_signup_without_approval(env):
+    _hosted_ok(env)
+    env.setenv("AUTH_SIGNUP_ENABLED", "true")
+    env.setenv("AUTH_SIGNUP_APPROVAL_REQUIRED", "false")
+    with pytest.raises(UnsafeDeployConfig, match="AUTH_SIGNUP_APPROVAL_REQUIRED"):
+        validate_deploy_startup_config()
 
 
 def test_hosted_allows_the_corpus_path(env):

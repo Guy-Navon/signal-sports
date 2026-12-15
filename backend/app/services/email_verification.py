@@ -322,6 +322,7 @@ def confirm_registration(
         password_hash=password_hash,
         display_name=display_name,
         email_verified_method="link",
+        approval_status=_initial_approval_status(email),
     )
     session.add(user)
     session.add(profile)
@@ -395,3 +396,9 @@ def resend(
     row.send_count += 1
     session.commit()
     return SendOutcome(email=row.email, delivered=_send(row, token, send_with))
+
+
+def _initial_approval_status(email: str):
+    from app.core.security_deps import initial_approval_status
+
+    return initial_approval_status(email)

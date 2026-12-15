@@ -368,7 +368,7 @@ def sign_in(session: Session, claims: dict, *, user_agent: Optional[str]) -> tup
       an account already holds it → link it (role=user only) and sign in;
       no account → register, only where signup admits the address.
     """
-    from app.core.security_deps import signup_allowed_for
+    from app.core.security_deps import initial_approval_status, signup_allowed_for
 
     subject = claims["sub"]
     identity = _identity(session, subject)
@@ -395,6 +395,7 @@ def sign_in(session: Session, claims: dict, *, user_agent: Optional[str]) -> tup
         password_hash=None,
         display_name=(name or "").strip()[:DISPLAY_NAME_MAX] or None,
         email_verified_method="google_authoritative",
+        approval_status=initial_approval_status(email),
     )
     now = iso(utc_now())
     try:
@@ -558,7 +559,7 @@ def _pend_google_registration(session: Session, claims: dict, email: str) -> Non
     raises GoogleAuthError: check_email, check_email_recent,
     check_email_send_failed, too_many, mail_unavailable, account_exists or
     signup_closed."""
-    from app.core.security_deps import signup_allowed_for
+    from app.core.security_deps import initial_approval_status, signup_allowed_for
     from app.services import email_verification, mailer
 
     if auth_service.get_user_by_email(session, email) is not None:
@@ -663,7 +664,7 @@ def activate_google_registration(
 ) -> tuple[UserRow, str]:
     """Second proof complete: the same subject, the same address. Consumes the
     pending registration atomically and creates the account and its session."""
-    from app.core.security_deps import signup_allowed_for
+    from app.core.security_deps import initial_approval_status, signup_allowed_for
 
     row = session.execute(
         select(PendingGoogleRegistrationRow)
@@ -699,6 +700,7 @@ def activate_google_registration(
     user, profile = auth_service.new_user_rows(
         email=email, password_hash=None, display_name=display_name,
         email_verified_method="link",
+        approval_status=initial_approval_status(email),
     )
     now = iso(utc_now())
     try:

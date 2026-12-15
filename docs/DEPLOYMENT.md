@@ -149,7 +149,7 @@ Nothing has been created in Google Cloud.
 - Containers run with a **read-only root filesystem** (`/tmp` is a tmpfs), `cap_drop: ALL`
   and `no-new-privileges`. The backend's only writable place is `/app/data`.
 - Docker logs rotate: `json-file`, 10 MB × 5 per container.
-- `mem_limit` (api 768 MB, worker 1 GB, web 128 MB) and `oom_score_adj: -500` on api and
+- `mem_limit` (api 1.5 GB, worker 1 GB, web 128 MB) and `oom_score_adj: -500` on api and
   worker are estimates [E] from the PC's measured 147 MB worker; re-measure on the host (T3).
 
 ## 5. Lifecycle

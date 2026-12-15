@@ -1,5 +1,10 @@
 # Signal Sports - start / stop / check the scheduler worker (Windows PowerShell 5.1).
 #
+# RETIRED as the live worker since the cutover to the host (#269, 2026-12-15): the
+# worker runs on the hosted VPS (docs/DEPLOYMENT.md §18). One corpus, one writer: a
+# start here refuses unless -RollbackHostStopped is given, which is only for a rollback
+# to the PC after the host's worker AND api are stopped (DEPLOYMENT.md §12).
+#
 #   powershell -File scripts\worker.ps1            # start (Ollama too, if it is down)
 #   powershell -File scripts\worker.ps1 -Status    # is it running? last log lines
 #   powershell -File scripts\worker.ps1 -Stop      # stop the worker (Ollama is left running)
@@ -9,7 +14,7 @@
 # how ingestion silently stopped for two weeks in September 2026. Run -Status first.
 # It reads backend/.env: SCHEDULER_ENABLED and TELEGRAM_NOTIFICATIONS_ENABLED there
 # decide what a started worker actually does.
-param([switch]$Stop, [switch]$Status)
+param([switch]$Stop, [switch]$Status, [switch]$RollbackHostStopped)
 
 $ErrorActionPreference = "Stop"
 $backend = Join-Path (Split-Path -Parent $PSScriptRoot) "backend"
@@ -35,6 +40,12 @@ if ($Stop) {
 }
 
 if ((Get-Worker).Count -gt 0) { "worker already running - use -Status, or -Stop first"; exit 0 }
+if (-not $RollbackHostStopped) {
+    "REFUSED: the live worker runs on the host since 2026-12-15 (#269). Starting one here would"
+    "fork the corpus. Only for a rollback, after stopping the worker and api on the host:"
+    "  powershell -File scripts\worker.ps1 -RollbackHostStopped   (docs/DEPLOYMENT.md section 12)"
+    exit 1
+}
 if (-not (Test-Path $python)) { throw "backend venv not found: $python" }
 
 # Ollama: the LLM classifier. Without it the worker still ingests (rules fallback).

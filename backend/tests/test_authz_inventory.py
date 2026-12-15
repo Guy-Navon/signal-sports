@@ -36,6 +36,7 @@ from app.db.orm_models import AuthSessionRow, ProfileRow, UserRow
 
 PUBLIC = {
     "GET /health",
+    "GET /api/status",
 }
 
 AUTH_SURFACE = {

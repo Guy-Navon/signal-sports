@@ -27,7 +27,7 @@ not merge, a known gap (<a href="https://github.com/Guy-Navon/signal-sports/issu
 
 [Why](#why) · [Real examples](#real-examples-two-days-two-readers) · [How it works](#how-it-works) ·
 [Engineering](#engineering) · [Quality](#how-quality-is-measured) · [Tech stack](#tech-stack) ·
-[Quick start](#quick-start) · [Status](#status-and-limitations) · [Docs](#docs)
+[Quick start](#quick-start) · [Status API](#public-status-api) · [Status](#status-and-limitations) · [Docs](#docs)
 
 ## Why
 
@@ -518,6 +518,57 @@ npm run dev                                                 # http://localhost:5
 one side), or `cd backend; .venv\Scripts\python -m pytest tests -q` and
 `cd frontend; npm run lint; npm run typecheck; npm run test; npm run build`.
 Details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md).
+
+## Public status API
+
+A read-only health snapshot for an iPhone widget, a status page or an uptime check. It
+carries only counts, enum values and timestamps: no error text, hosts, source names or user data.
+
+- **Public file:** `https://signal-sports-status.web.app/status.json`. The host fetches the
+  snapshot every 5 minutes and uploads it to its own static Firebase site; the host itself stays
+  private ([deploy/status-publish.sh](deploy/status-publish.sh), timer `signal-status.timer`).
+  If the API does not answer, the file says `"status": "down"`, `"api": "unhealthy"`.
+- **On the tailnet:** `GET /api/status`. No auth and GET only, 30 requests a minute per client,
+  served from a 60-second cache ([app/ops/public_status.py](backend/app/ops/public_status.py)).
+- **Staleness:** a dead host publishes nothing. Treat a `generatedAt` older than 20 minutes as down.
+
+Field names are stable within `schemaVersion`. Any part that cannot be computed is `null`
+and adds `partial_data`, so the document is always valid JSON.
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-15T10:00:00Z",     // ISO 8601 UTC everywhere
+  "status": "operational",                    // operational | degraded | down
+  "statusReasons": [],                        // worker_stopped | worker_stale | worker_unknown |
+                                              // last_sync_failed | sync_stale | sources_failing |
+                                              // partial_data | api_unreachable
+  "version": "6ce2496abcde",                  // deployed git sha (12), or null
+  "worker": "running",                        // running | stopped | error (stale heartbeat) | null
+  "workerLastSeen": "2026-12-15T09:58:00Z",
+  "api": "healthy",                           // healthy | unhealthy
+  "lastSync": "2026-12-15T09:57:00Z",         // newest finished ingestion cycle
+  "lastSyncResult": "ok",                     // ok | partial | failed | null
+  "lastSuccessfulSync": "2026-12-15T09:57:00Z",
+  "nextSyncExpected": "2026-12-15T10:03:00Z",
+  "articlesToday": 142,                       // new articles stored, Israel calendar day
+  "errorsToday": 3,                           // failed cycles + failed source runs, same day
+  "sourcesOk": 6, "sourcesTotal": 7,          // in the newest cycle
+  "quality": {                                // offline measurement against owner ratings, NOT live
+    "shownPrecision": 0.958, "feedRecall": 0.725,
+    "sampleSize": 804, "measuredAt": "2026-11-18", "basis": "census_gate_owner_ratings"
+  },
+  "history": [                                // 7 Israel days, oldest first, today last
+    { "date": "2026-12-15", "articles": 142, "errors": 3, "cycleSuccessRate": 0.98 }
+  ],
+  "corpus": { "articlesTotal": 41250, "llmClassifiedShare": 0.62, "storyClusters": 9800 }
+}
+```
+
+**`status`:** `down` when the worker is not running and no cycle has succeeded within 3× the
+expected cadence. `degraded` when any reason is listed. Otherwise `operational`. `quality` changes
+only when [quality_snapshot.json](backend/app/ops/quality_snapshot.json) is updated after a census
+gate run.
 
 ## Status and limitations
 

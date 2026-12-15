@@ -1,0 +1,14 @@
+# Signal Sports — publish the public status file (deploy/status-publish.sh).
+# Installed by deploy/host/bootstrap.sh, NOT enabled: the owner enables the timer
+# once the Firebase status site exists (docs/DEPLOYMENT.md §17).
+[Unit]
+Description=Signal Sports public status publish (status.json to Firebase Hosting)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+Environment=SIGNAL_DEPLOY_DIR=/opt/signal/deploy
+ExecStart=/opt/signal/deploy/status-publish.sh
+Nice=10
+TimeoutStartSec=4min

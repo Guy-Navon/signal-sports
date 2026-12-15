@@ -885,6 +885,36 @@ old releases are pruned.
 check the CSP and cache headers on the deployed site (`curl -sD - -o NUL <url>`) after the first
 deploy.
 
+### 17.1 Public status file
+
+The status snapshot (README "Public status API", `app/ops/public_status.py`) is public
+the same way: a static file on a **separate** Firebase Hosting site, `signal-sports-status`, in the
+same project. It is separate because the demo site serves the staged release, and a status upload
+every 5 minutes must not re-release it. The host stays private: `deploy/status-publish.sh` (root,
+`signal-status.{service,timer}`, every 5 minutes, installed by `bootstrap.sh` and **not enabled**)
+reads production's own `GET /api/status` over loopback (`127.0.0.1:${SIGNAL_WEB_PORT}`). It checks
+the body with `deploy/status_snapshot.py` (schema version, exact key set) and uploads `status.json`
+with `deploy/firebase-status.json` (CORS `*`, `max-age=60`). If the API does not answer, it
+publishes an explicit `down` document instead. It skips quietly while a deploy, backup or restore
+holds the ops lock, so a restart is not reported as an outage. A dead host publishes nothing; readers
+treat a `generatedAt` older than 20 minutes as down. The same key file is used
+(`/etc/signal/firebase-demo.json`, Firebase Hosting Admin on the project).
+
+**Owner steps (once).** Firebase console → Hosting → *Add another site* → `signal-sports-status`
+(if the id is taken, pick another and set `FIREBASE_STATUS_SITE` in the service's environment).
+Then on the host, after `git pull` and `bootstrap.sh`:
+
+```bash
+sudo /opt/signal/deploy/status-publish.sh --validate                          # fetch + checks, uploads nothing
+sudo systemctl start signal-status.service && journalctl -u signal-status -n 5
+curl -s https://signal-sports-status.web.app/status.json                     # check the file
+sudo systemctl enable --now signal-status.timer
+```
+
+About 288 releases a day: set the site's release-retention limit (Hosting → the site → release
+storage) to a small number. To stop: `sudo systemctl disable --now signal-status.timer`.
+To update `quality`, edit `backend/app/ops/quality_snapshot.json` after a census gate run, in a PR.
+
 ## 18. The live host (cut over 2026-12-15)
 
 Since #269 the product runs only here. The PC keeps a frozen copy of the corpus as the rollback

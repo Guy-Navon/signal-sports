@@ -36,6 +36,7 @@ from app.api import (
     routes_auth,
     routes_me,
     routes_health,
+    routes_status,
     routes_profiles,
     routes_articles,
     routes_feed,
@@ -82,6 +83,9 @@ def router_includes() -> list[RouterInclude]:
     admin = (Depends(require_admin),)
     return [
         RouterInclude(routes_health.router, tags=("health",)),
+        # Public status snapshot (widget / status page): no auth, GET only,
+        # aggregates only, rate limited and cached (app/ops/public_status.py).
+        RouterInclude(routes_status.router, "/api", ("status",)),
         RouterInclude(routes_auth.router, "/api", ("auth",)),
         RouterInclude(routes_me.router, "/api", ("me",)),
         RouterInclude(routes_profiles.router, "/api", ("profiles",)),

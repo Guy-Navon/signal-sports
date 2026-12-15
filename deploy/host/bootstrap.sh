@@ -320,6 +320,12 @@ if [ "$LOCK_SSH" -eq 1 ]; then
   echo "  (ssh $ADMIN_USER@<tailscale name>) and run: sudo bash /opt/signal/deploy/host/verify-host.sh --expect-firewall --expect-locked"
   exit 0
 fi
+if [ "$ALREADY_LOCKED" -eq 1 ]; then
+  echo
+  echo "[bootstrap] done; the host stays locked (keys only, no public port 22). /opt/signal/deploy is refreshed."
+  echo "  Check: sudo bash /opt/signal/deploy/host/verify-host.sh --expect-firewall --expect-locked"
+  exit 0
+fi
 cat <<EOF
 
 [bootstrap] done. Nothing is running yet; password login and public SSH are still on. Next (docs/DEPLOYMENT.md §11):

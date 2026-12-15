@@ -311,3 +311,49 @@ def test_bootstrap_rerun_on_a_locked_host_keeps_public_ssh_closed():
     assert 'if [ "$LOCK_SSH" -eq 1 ] || [ "$ALREADY_LOCKED" -eq 1 ]; then\n    ufw delete allow 22/tcp' in script
     assert "signal-demo.service signal-demo.timer" in script
     assert 'install -m 0644 -o root -g root "$SRC_DEPLOY/../firebase.json" /opt/signal/deploy/firebase.json' in script
+
+
+# ── staging gate (owner rule 2026-12-15): demo first, then production ─────────
+
+def _forced_command_pattern():
+    import re
+    text = (REPO / "deploy" / "host" / "signal-deploy-ssh").read_text(encoding="utf-8")
+    return re.compile(re.search(r"grep -Eqx '([^']+)'", text).group(1))
+
+
+SHA40 = "a" * 40
+
+
+@pytest.mark.parametrize("cmd", [f"stage {SHA40}", "unstage", f"deploy {SHA40}", f"deploy {SHA40} --class 2",
+                                 f"validate {SHA40}", "rollback", "status"])
+def test_forced_command_allows_the_staging_flow(cmd):
+    assert _forced_command_pattern().fullmatch(cmd)
+
+
+@pytest.mark.parametrize("cmd", [f"deploy {SHA40} --skip-staging", f"deploy {SHA40} --no-wait-cycle --skip-staging",
+                                 f"stage {SHA40} --skip-staging", "stage abc", f"unstage {SHA40}",
+                                 f"deploy {SHA40} --class 3", f"stage {SHA40}; rm -rf /"])
+def test_forced_command_never_bypasses_the_staging_gate(cmd):
+    assert not _forced_command_pattern().fullmatch(cmd)
+
+
+def test_deploy_refuses_an_unstaged_release_before_touching_anything():
+    script = (REPO / "deploy" / "signal-deploy.sh").read_text(encoding="utf-8")
+    gate = script.index('is not on the demo (staged:')
+    # The gate sits before digest resolution, the backup and the pin.
+    assert gate < script.index('new_backend=$(resolve_digest')
+    assert gate < script.index('pin_images "$new_backend" "$new_web"')
+    # A successful deploy of the staged release drops the pin.
+    assert 'rm -f "$STAGING_FILE"' in script[script.index('log "deployed $sha"'):]
+
+
+def test_demo_publish_uses_the_staged_release_and_waits_when_asked():
+    script = (REPO / "deploy" / "demo-publish.sh").read_text(encoding="utf-8")
+    staging = script.index('STAGING_FILE="$SIGNAL_DEPLOY_DIR/staging.env"')
+    assert 'export SIGNAL_BACKEND_IMAGE=$staged_backend' in script[staging:]
+    assert 'SIGNAL_WEB_IMAGE=$staged_web' in script[staging:]
+    # Digests only: a staged image must be pinned by sha256, never a moving tag.
+    assert r"@sha256:[0-9a-f]\{64\}" in script
+    assert "flock -w 900 9" in script
+    # The export (which must see the staged image) comes after the staging choice.
+    assert staging < script.index("python scripts/export_demo_snapshot.py")

@@ -72,8 +72,9 @@ Phone/desktop ── Vite dev server :5173 (React; proxies /api, /health)
   (`deploy/firebase_publish.py`). The demo bundle must stay read-only and
   scores-only — CI enforces it with `npm run check:demo-bundle`.
 - **Runtime today is the hosted VPS** (since the 2026-12-15 cutover, #269): Docker Compose
-  (`web`, `api`, `worker`), `DEPLOY_ENV=hosted`, private over Tailscale; deploys by digest with
-  `ssh deploy@<host> deploy <sha>`. Map and operations: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §18.
+  (`web`, `api`, `worker`), `DEPLOY_ENV=hosted`, private over Tailscale; deploys by digest.
+  **Demo first, then production:** `ssh deploy@<host> stage <sha>` (public demo = GET-only
+  staging), the owner checks it, then `deploy <sha>` (refused unless staged). Map and operations: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §18.
   The PC keeps a frozen corpus copy and must never run its worker again (`worker.ps1` refuses).
 
 ## Stack

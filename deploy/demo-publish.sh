@@ -5,6 +5,13 @@
 #
 #   deploy/demo-publish.sh              export + upload
 #   deploy/demo-publish.sh --validate   export + check the site and key; upload nothing
+#   deploy/demo-publish.sh --wait       wait (up to 15 min) for the ops lock instead of
+#                                       skipping; used by `signal-deploy.sh stage|unstage`
+#
+# The demo is the STAGING view (owner rule, 2026-12-15): when deploy/staging.env
+# names a staged release (`signal-deploy.sh stage <sha>`), the export runs that
+# release's backend image and the bundle comes from its web image; otherwise both
+# come from production (deploy/.env). The export opens the DB read-only either way.
 #
 # Steps; each must succeed before the next:
 #   1. EXPORT  scripts/export_demo_snapshot.py in a one-off backend container
@@ -31,14 +38,35 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
 
 VALIDATE=0
-[ "${1:-}" = "--validate" ] && VALIDATE=1
-[ $# -le 1 ] || die "usage: demo-publish.sh [--validate]"
+WAIT_LOCK=0
+for arg in "$@"; do
+  case "$arg" in
+    --validate) VALIDATE=1 ;;
+    --wait) WAIT_LOCK=1 ;;
+    *) die "usage: demo-publish.sh [--validate] [--wait]" ;;
+  esac
+done
 
 load_deploy_env
 FIREBASE_SITE=${FIREBASE_SITE:-signal-sports-demo}
 FIREBASE_CREDENTIALS_FILE=${FIREBASE_CREDENTIALS_FILE:-/etc/signal/firebase-demo.json}
 require_tools docker python3 openssl flock
 : "${SIGNAL_WEB_IMAGE:?SIGNAL_WEB_IMAGE is not set in deploy/.env (deploy a release first)}"
+
+# Staging: a staged release replaces production's images for this run only.
+STAGING_FILE="$SIGNAL_DEPLOY_DIR/staging.env"
+release="production"
+if [ -r "$STAGING_FILE" ]; then
+  staged_sha=$(sed -n 's/^STAGED_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$STAGING_FILE" | head -1)
+  staged_backend=$(sed -n 's/^STAGED_BACKEND_IMAGE=\(.*@sha256:[0-9a-f]\{64\}\)$/\1/p' "$STAGING_FILE" | head -1)
+  staged_web=$(sed -n 's/^STAGED_WEB_IMAGE=\(.*@sha256:[0-9a-f]\{64\}\)$/\1/p' "$STAGING_FILE" | head -1)
+  [ -n "$staged_sha" ] && [ -n "$staged_backend" ] && [ -n "$staged_web" ] \
+    || die "$STAGING_FILE is malformed; run 'signal-deploy.sh unstage' or 'stage <sha>' again"
+  # compose interpolates SIGNAL_BACKEND_IMAGE from the environment before deploy/.env.
+  export SIGNAL_BACKEND_IMAGE=$staged_backend
+  SIGNAL_WEB_IMAGE=$staged_web
+  release="staged ${staged_sha:0:12}"
+fi
 [ -r "$FIREBASE_CREDENTIALS_FILE" ] || die "missing $FIREBASE_CREDENTIALS_FILE (docs/DEPLOYMENT.md §17)"
 
 # The hosting config: installed next to this script on the host; the repo root
@@ -49,10 +77,13 @@ config="$HERE/firebase.json"
 
 mkdir -p "$(dirname "$SIGNAL_LOCK")"
 exec 9> "$SIGNAL_LOCK"
-if ! flock -n 9; then
+if [ "$WAIT_LOCK" = 1 ]; then
+  flock -w 900 9 || die "the ops lock stayed busy for 15 minutes; nothing published"
+elif ! flock -n 9; then
   log "skipped: another Signal ops script holds $SIGNAL_LOCK"
   exit 0
 fi
+log "release on the demo: $release"
 
 work=$(mktemp -d)
 cid=""

@@ -1,0 +1,12 @@
+# Every 5 minutes: the widget polls every ~15 and treats a file older than
+# ~20 minutes as down. Not Persistent: a missed run is not worth a catch-up.
+[Unit]
+Description=Signal Sports public status publish (every 5 minutes)
+
+[Timer]
+OnCalendar=*:0/5
+RandomizedDelaySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

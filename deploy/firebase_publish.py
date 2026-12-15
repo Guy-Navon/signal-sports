@@ -105,7 +105,7 @@ def _ignored(relative: Path) -> bool:
     return any(part.startswith(".") or part == "node_modules" for part in parts)
 
 
-def collect_files(root: Path) -> dict[str, bytes]:
+def collect_files(root: Path, required: tuple[str, ...] = REQUIRED_FILES) -> dict[str, bytes]:
     """'/path' → gzipped bytes. mtime=0 keeps the bytes (and hashes) stable, so
     an unchanged asset is never uploaded again."""
     root = Path(root)
@@ -117,7 +117,7 @@ def collect_files(root: Path) -> dict[str, bytes]:
         if _ignored(relative):
             continue
         files["/" + relative.as_posix()] = gzip.compress(path.read_bytes(), compresslevel=9, mtime=0)
-    missing = [name for name in REQUIRED_FILES if name not in files]
+    missing = [name for name in required if name not in files]
     if missing:
         raise PublishError(f"the site is incomplete, missing {missing}; nothing published")
     return files
@@ -228,8 +228,9 @@ def _redact(url: str) -> str:
 
 # ── publish ─────────────────────────────────────────────────────────────────
 
-def publish(root: Path, config: dict, site: str, creds: dict) -> dict:
-    files = collect_files(root)
+def publish(root: Path, config: dict, site: str, creds: dict,
+            required: tuple[str, ...] = REQUIRED_FILES) -> dict:
+    files = collect_files(root, required)
     token = access_token(creds)
     version = request_json("POST", f"{API}/sites/{site}/versions", token=token,
                            body={"config": config})["name"]
@@ -274,15 +275,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--site", required=True, help="Firebase Hosting site id")
     parser.add_argument("--credentials", required=True, type=Path, help="service-account JSON key (0600)")
     parser.add_argument("--dry-run", action="store_true", help="check files, config and key; send nothing")
+    parser.add_argument("--require", action="append", metavar="/PATH",
+                        help="a file the site must contain (repeatable); default: the demo's files")
     args = parser.parse_args(argv)
+    required = tuple(args.require) if args.require else REQUIRED_FILES
     try:
         config = hosting_config(json.loads(args.config.read_text(encoding="utf-8")))
         creds = load_credentials(args.credentials)
         if args.dry_run:
-            files = collect_files(args.dir)
+            files = collect_files(args.dir, required)
             print(json.dumps({"site": args.site, "files": len(files), "dry_run": True}))
             return 0
-        print(json.dumps(publish(args.dir, config, args.site, creds)))
+        print(json.dumps(publish(args.dir, config, args.site, creds, required)))
         return 0
     except PublishError as exc:
         print(f"firebase_publish: {exc}", file=sys.stderr)

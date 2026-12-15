@@ -229,7 +229,7 @@ chmod 0600 /home/deploy/.ssh/authorized_keys
 log "6/9 systemd units (not enabled)"
 units_changed=0
 for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer \
-         signal-demo.service signal-demo.timer; do
+         signal-demo.service signal-demo.timer signal-status.service signal-status.timer; do
   install_if_changed "$SRC_DEPLOY/systemd/$u" "/etc/systemd/system/$u" 0644 && units_changed=1
 done
 [ "$units_changed" -eq 0 ] || systemctl daemon-reload

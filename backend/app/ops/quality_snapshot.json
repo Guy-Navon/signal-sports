@@ -1,0 +1,8 @@
+{
+  "_comment": "Latest offline feed-quality measurement, published in the public status snapshot (app/ops/public_status.py). Not live: refresh by hand after a census gate run (scripts/feed_ground_truth.py gate --census) and keep measuredAt honest. Source: docs/CURRENT_PROJECT_STATE.md 'Feed quality' row.",
+  "shownPrecision": 0.958,
+  "feedRecall": 0.725,
+  "sampleSize": 804,
+  "measuredAt": "2026-11-18",
+  "basis": "census_gate_owner_ratings"
+}

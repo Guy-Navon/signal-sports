@@ -42,6 +42,8 @@ ENV DATABASE_URL=sqlite:////app/data/signal_sports.db \
     HOME=/tmp
 
 ARG GIT_SHA=unknown
+# The running release, for the public status snapshot (app/ops/public_status.py).
+ENV SIGNAL_GIT_SHA=${GIT_SHA}
 LABEL org.opencontainers.image.title="signal-backend" \
       org.opencontainers.image.source="https://github.com/Guy-Navon/signal-sports" \
       org.opencontainers.image.revision="${GIT_SHA}"

@@ -346,8 +346,8 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 - **M13 Off the owner's machine (finish the cutover):** #269 acceptance (48 h without a cycle gap
   over 15 min, running since 2026-12-15 01:34Z; one nightly off-host backup; docs done), which
   needs **#639** (owner: B2 writeFiles-only key through the master key, classic age recipient)
-  → #266 backup + restore drill; #634 dead-man alert; #268 (provisioning done; close with the
-  owner); #262 hosted-model evaluation, #270 dev snapshots, #200 abuse gate, #319, #333 SMTP,
+  → #266 backup + restore drill; #634 dead-man alert (#268 provisioning closed 2026-12-15);
+  #262 hosted-model evaluation, #270 dev snapshots, #200 abuse gate, #319, #333 SMTP,
   #335 Google QA. Owner step outside GitHub: add the tailnet redirect URI to the Google OAuth
   client.
 - **M17 One story, one card:** #508, #584, #608, #627–#631 (missed duplicates; week scan in the

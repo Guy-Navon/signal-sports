@@ -1,5 +1,10 @@
 # Hosting Plan — Signal Sports off the owner's machine
 
+> **Outcome (2026-12-15):** decided in #267 (topology B, B2, GitHub Free, Tailscale) and carried
+> out: the product runs on an OVHcloud VPS-1 since the 2026-12-15 cutover (#269). This file is
+> the reasoning as proposed; it is not updated. The implemented, live contract is
+> [DEPLOYMENT.md](DEPLOYMENT.md) (§18 = the live host). Where they differ, DEPLOYMENT wins.
+
 > **Update 2026-11-17.** Still a proposal: no host is chosen (#267, #427) and nothing is
 > provisioned. One premise changed since v3.1: production stopped using Ollama on 2026-10-25 and
 > classifies through Groq `gpt-oss-20b` with the OpenAI-compatible provider (an interim choice;

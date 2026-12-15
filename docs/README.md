@@ -55,9 +55,9 @@ When a doc disagrees with the code, the code wins and the doc gets fixed (skill
 ### Deployment and access
 | Doc | Authoritative for |
 |---|---|
-| [DEPLOYMENT.md](DEPLOYMENT.md) | What exists in `deploy/`: images, Compose, backups, deploy/rollback, public demo (§17) |
-| [MOBILE_REMOTE_ACCESS.md](MOBILE_REMOTE_ACCESS.md) | Phone access to the owner's PC over Tailscale Serve |
-| [HOSTING_PLAN.md](HOSTING_PLAN.md) | **Proposal** (v3.1, 2026-10-13) for moving off the owner's machine; awaiting decisions (#267) |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | The hosted stack, **live since 2026-12-15**: images, Compose, deploy/rollback, backups, host setup, cutover, public demo (§17), the live host map (§18) |
+| [MOBILE_REMOTE_ACCESS.md](MOBILE_REMOTE_ACCESS.md) | Tailscale Serve: phone access to the live host (since 2026-12-15) and to a local dev stack |
+| [HOSTING_PLAN.md](HOSTING_PLAN.md) | The pre-decision **proposal** (v3.1, 2026-10-13); decided in #267 and carried out 2026-12-15. What runs: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 ### Evidence and fixtures (read by code — do not move)
 | Path | What |

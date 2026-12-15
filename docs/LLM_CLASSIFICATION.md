@@ -209,7 +209,7 @@ hosted model replaces Ollama is #262's evaluation and the owner's decision.
   `llm_p95_ms` and reported as `metrics.rate_limit_waits` / `rate_limit_wait_ms` and in the
   Timing log line. **Shutdown:** the worker's stop handler calls `interrupt_rate_limit_waits()`,
   so no further pause is slept through (on Windows a wait already in progress finishes first: at
-  most one cap). A hard kill (`worker.ps1 -Stop` uses `Stop-Process -Force`) mid-cycle leaves a
+  most one cap). A hard kill (the PC's `worker.ps1 -Stop` used `Stop-Process -Force`; on the host, a container killed past its stop grace) mid-cycle leaves a
   `running` cycle whose lease is taken over only after `SCHEDULER_STALE_AFTER_SECONDS`, as for
   any mid-cycle kill; longer backlog cycles make that more likely. Why: census #3 found every
   Groq-era failure but one was a 429 burst on a backlog cycle, where one 429 failed the whole

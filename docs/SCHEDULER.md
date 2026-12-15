@@ -8,7 +8,13 @@ issue #155: a 44.8h soak with 524 cycles, 521 succeeded, 0 source failures and z
 articles, plus the end-to-end acceptance record. The narrative reports were retired from
 `docs/qa/` on 2026-10-12 and are in git history.
 
-**Operational reality (2026-10-12):** "enabled" means the worker *will* poll **when it is
+**Operational reality (2026-12-15): the worker runs on the hosted VPS** as the Compose service
+`worker` (`COMPOSE_PROFILES=worker`, `SCHEDULER_ENABLED=true`), restarted by Docker on crash and at
+boot; deploys recreate it with a 300 s stop grace and wait for one completed cycle
+([DEPLOYMENT.md](DEPLOYMENT.md) §10, §18). Nothing alerts when it stops (#634). The PC's
+`scripts\worker.ps1` refuses to start a second worker (one corpus, one writer).
+
+**Before the cutover (2026-10-12):** "enabled" meant the worker *will* poll **when it is
 running**. Nothing starts it at boot or restarts it after a crash or reboot. The
 `scheduler_cycles` history shows the worker absent for long stretches: 07-24→07-31,
 07-31→09-15, 09-20→10-08 and 10-08→10-10. Some of that time was deliberate, while the corpus was

@@ -1,8 +1,8 @@
 # Signal Sports — Current Project State
 
-**Verified 2026-12-15** against `main`, the live host (read only) and GitHub issues. **Since
-2026-12-15 everything runs on the hosted VPS, not on the owner's PC** (cutover #269). This is the cold-start orientation for an agent or human with no
-conversation history. It states what is true now and points to the contract docs for detail; it
+**Verified 2026-12-15** against `main` (`a100f57`), the live host (read only) and GitHub issues.
+**Since 2026-12-15 everything runs on the hosted VPS, not on the owner's PC** (cutover #269).
+This is the cold-start orientation for an agent or human with no conversation history. It states what is true now and points to the contract docs for detail; it
 does not repeat them. Product intent and working rules are in [../CLAUDE.md](../CLAUDE.md); the
 doc index is [README.md](README.md). The previous, longer version of this file (with the
 milestone-13 planning narrative) is archived as
@@ -16,22 +16,23 @@ container, `gh issue list` ([DEPLOYMENT.md](DEPLOYMENT.md) §18).
 
 ## 0. Status at a glance
 
-| Area | State (verified 2026-12-13) |
+| Area | State (verified 2026-12-15) |
 |---|---|
 | Where it runs | **The hosted VPS** (OVHcloud VPS-1, Gravelines: 2 vCPU, 4 GB, 40 GB, Ubuntu 24.04), `DEPLOY_ENV=hosted`, Docker Compose. **Cut over 2026-12-15** (#269): the PC's corpus was frozen, copied with a matching sha256 and per-table counts, and installed on the host. Private: reachable only over Tailscale (SSH and the app); no public port. Map and operations: [DEPLOYMENT.md](DEPLOYMENT.md) §18 |
-| Release | `main` images from GHCR, pinned by digest; deployed with `ssh deploy@<host> deploy <sha>` (validate → backup → recreate → verify one cycle → automatic rollback on failure). Live release recorded in the host's `deploy/releases.log` |
-| Worker | **Running on the host** (container `worker`, profile on), every 300 s behind the DB lease; restarts with Docker (`unless-stopped`) and at boot. First host cycle 2026-12-15 01:42Z succeeded; 31 cycles succeeded, max gap 9 min (deploys) by 04:38Z. **The PC must never run its worker again** (one corpus, one writer) |
+| Release | `main` images from GHCR, pinned by digest; deployed with `ssh deploy@<host> deploy <sha>` (validate → backup → recreate → verify one cycle → automatic rollback on failure). Live release `a100f57` (2026-12-15 05:07Z), recorded in the host's `deploy/releases.log`. Six releases on cutover day, each verified by a completed cycle |
+| Worker | **Running on the host** (container `worker`, profile on), every 300 s behind the DB lease; restarts with Docker (`unless-stopped`) and at boot. First host cycle 2026-12-15 01:42Z succeeded; 38 cycles succeeded and none failed by 05:22Z, max gap 9 min (deploys). **The PC must never run its worker again** (one corpus, one writer) |
 | API + web | **Running on the host** (containers `api`, `web`); nginx serves the SPA and proxies `/api` on 127.0.0.1:8080, fronted by Tailscale Serve (HTTPS, tailnet only). Phone check passed 2026-12-15 (after #640 stream+gzip, #641 api memory 1.5 GB, #642/#436 debug feed on demand) |
 | Public demo | **Live**, published **from the host** hourly (`signal-demo.timer`, #636/#637; first publish 2026-12-15 03:24Z). The PC task `SignalSportsDemoPublish` is disabled and must stay so ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
 | Backups | Pre-deploy verified copies on the host only. **No off-host backup yet**: B2 bucket exists, a writeFiles-only key and a classic age recipient are pending (#639, #266). Rollback point: the PC's frozen cutover snapshot (`backend/data/cutover/final_20261215T013242Z.db`) |
+| Email | `MAIL_BACKEND=smtp` on the host but **no SMTP server configured**: password-reset and verification mail is not sent (#333). Signup is closed (`AUTH_SIGNUP_ENABLED=false`); Google sign-in is configured for the tailnet origin, pending the redirect URI in the Google console |
 | Consumer UI | Milestone 15 "Signal UI" on `main` (PR #551); team mark on story rows (colours + jersey, #592, #600) |
 | LLM | `CLASSIFICATION_PROVIDER=openai_compat`, Groq `openai/gpt-oss-20b` since 2026-10-25, an interim choice ([qa/LLM_BAKEOFF_2026-10-25.md](qa/LLM_BAKEOFF_2026-10-25.md)); #262 open. The first cycle after a long stop hits Groq 429s (Sport5 rows fall back to rules) |
 | Sources | Walla, Israel Hayom, Ynet, Sport5 (override on; Google News sitemaps since 2026-11-30, #603), ONE (override on since 2026-11-01). English sources off |
-| Corpus | 14,329 articles on the host (2026-12-15), 2026-07 → today (a few earlier). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
+| Corpus | 14,334 articles on the host (2026-12-15 05:22Z), 2026-07 → today (a few from 2026-05/06). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
 | Telegram push | **Off** since 2026-09-13; last real push 2026-07-24. Push precision was fixed before any re-enable (#618: trade pushes need a completed trade of the followed subject) |
-| Real usage | 6 accounts, 9 feedback events ever (last 2026-10-26). The learning loop has no real data |
+| Real usage | 6 accounts, 10 feedback events ever (one on 2026-12-15, the first since 2026-10-26). The owner logged in from the phone on the host 2026-12-15. The learning loop has no real data |
 | Feed quality | Census gate on stored facts **fails** since 2026-11-18 on feed+ recall (72.5% vs 73.9%) and one extra ≥2-notch gap (#583); shown precision 95.8%; push precision 1/1 since #618. N05 passes (push 7/7) |
-| Open milestones | 10 Live Pilot (7 open), 11 Census #3 (3), 13 Off the owner's machine (10), 15 New UI (0, not closed), 16 Feed with life (7). M13 first (owner decision 2026-12-11). Open PRs: #602 and six Dependabot bumps (#609–#614) |
+| Open milestones | 10 Live Pilot (6 open), 11 Census #3 (3), 13 Off the owner's machine (12), 15 New UI (0, not closed), 16 Feed with life (7), 17 One story, one card (8). Open PRs: #602 and six Dependabot bumps (#609–#614) |
 
 ---
 
@@ -50,22 +51,25 @@ English code): [../CLAUDE.md](../CLAUDE.md).
 ## 2. Architecture
 
 ```
-Phone ──Tailscale Serve (HTTPS)──┐
-Desktop browser ─────────────────┤
-                                 ▼
-          Vite dev server :5173  (React app; proxies /api and /health)
-                                 ▼
-          API     uvicorn app.main:app :8000     (requests only — NO scheduler)
-                                 │  shared SQLite (WAL)  backend/data/signal_sports.db
-          Worker  python -m app.worker           (5-min cycles behind a durable DB lease)
-                                 │
+Phone / desktop (Tailscale client) ──HTTPS, tailnet only (Tailscale Serve on the host)──┐
+                                                                                         ▼
+ Hosted VPS, Docker Compose project "signal" (images from GHCR, pinned by digest)
+   web     nginx: the built SPA + same-origin proxy of /api and /health (streams, gzips JSON)
+             │  127.0.0.1:8080 is the only published port
+   api     uvicorn app.main:app :8000         (requests only — NO scheduler)
+             │  shared SQLite (WAL)  /srv/signal/prod/data/signal_sports.db (bind mount)
+   worker  python -m app.worker              (5-min cycles behind a durable DB lease)
+             │  outbound only
      ┌───────────────┬───────────┴────────┬─────────────────────────┐
      LLM (Groq,      Results providers     Telegram Bot API          News sources
      openai_compat)  (ESPN, EuroLeague,    (delivery off)            (RSS, Sport5 sitemap,
                      Winner, Bamboo,                                  ONE JSON)
                      TheSportsDB)
 
-Public demo:  export_demo_snapshot.py (read-only DB) → static JSON → build:demo → Firebase Hosting (hourly task disabled 2026-12-11; the site keeps its last snapshot)
+Public demo: host timer signal-demo (hourly) → export_demo_snapshot.py in a one-off backend
+container (read-only DB) + the demo bundle built into the web image → Firebase Hosting (REST)
+
+Development (PC or Codespaces): Vite :5173 + uvicorn :8000 on a COPY of the corpus; never live.
 ```
 
 **One ingestion cycle** (`app/ingestion/orchestration.py::orchestrate_cycle`): acquire the
@@ -96,6 +100,7 @@ overrides) → per-user cluster collapse (card decision = max over visible membe
 | Results | `app/results/` (sync, providers, health, detail, player mapping) | [RESULTS.md](RESULTS.md) |
 | Accounts & auth | cookie sessions, Argon2, CSRF, Google sign-in, email verification | [USER_PLATFORM.md](USER_PLATFORM.md) |
 | QA tooling | `app/qa/`, `backend/scripts/` | §9 |
+| Hosting | `deploy/` (Compose, deploy/backup/restore scripts, host bootstrap, systemd timers), images built by CI | [DEPLOYMENT.md](DEPLOYMENT.md) (§18 = the live host) |
 
 ---
 
@@ -111,16 +116,16 @@ origin.
 |---|---|---|
 | `CLASSIFICATION_PROVIDER` / `_MODEL` / `_BASE_URL` | `openai_compat` / `openai/gpt-oss-20b` / Groq | Interim (#262 open) |
 | `TRANSLATION_PROVIDER` | `disabled` | Hebrew-only product; translation is post-MVP ([TITLE_TRANSLATION.md](TITLE_TRANSLATION.md)) |
-| `SCHEDULER_ENABLED` / `_INTERVAL_SECONDS` | `true` / `300` | |
+| `SCHEDULER_ENABLED` / `_INTERVAL_SECONDS` | `true` / `300` | `SCHEDULER_STARTUP_CATCHUP=true`, `SCHEDULER_RUN_ON_STARTUP=false` |
 | `CLUSTERING_ENABLED` | `true` | |
 | `FEED_FRESHNESS_ENABLED` | `true` (36h) | |
 | `RESULTS_SYNC_ENABLED` | `true` | |
-| `RESULTS_PROVIDER_ROUTES` | `comp:nba=espn_nba`, `comp:euroleague`/`comp:eurocup=euroleague`, `comp:ibl`/`comp:winner_cup`/`comp:il_super_cup=winner`, `comp:ligat_haal=bamboo` | Unrouted competitions use TheSportsDB ([RESULTS.md](RESULTS.md) §3, §12–§15) |
+| `RESULTS_PROVIDER_ROUTES` | `comp:nba=espn_nba`, `comp:euroleague`/`comp:eurocup=euroleague`, `comp:ibl`/`comp:winner_cup`/`comp:il_super_cup=winner`, `comp:ligat_haal=bamboo` | Unrouted competitions use TheSportsDB ([RESULTS.md](RESULTS.md) §3, §12–§15). ESPN is read from `site.web.api.espn.com`: `site.api.espn.com` answers 403 to the host (#635) |
 | `RESULTS_DETAIL_ENABLED` | `true` | Box scores, top scorers, chosen-player lines ([RESULTS.md](RESULTS.md) §11) |
 | `TELEGRAM_NOTIFICATIONS_ENABLED` | `false` | Off since 2026-09-13; re-enabling is #251 |
-| `RETENTION_CLEANUP_ENABLED` | unset (false) | **Never enable on the real corpus** (deletes old rows; rated ones are protected, unrated history is not) |
+| `RETENTION_CLEANUP_ENABLED` | `false` | **Never enable on the real corpus** (deletes old rows; rated ones are protected, unrated history is not) |
 | `ALLOW_DEV_RESET` / `ALLOW_CORPUS_DB_RESET` | `false` | |
-| `MAIL_BACKEND` | `console` | Signup links are logged, not emailed; a real SMTP provider is #333 |
+| `MAIL_BACKEND` | `smtp`, but `SMTP_HOST` empty | No mail is sent; a real SMTP provider is #333 |
 | `DEPLOY_ENV` | `hosted` | Refuses hosted-unsafe flags at startup and in the deploy preflight (`core/deploy_mode.py`) |
 | Source overrides (DB table `source_overrides`) | `sport5_sport` on, `one_sport` on, `sportando` off | Sport5's code default still says "pilot, disabled" (#395) |
 
@@ -128,13 +133,13 @@ origin.
 
 ## 4. Sources
 
-| Source | Type | Live | Articles stored (2026-12-13) |
+| Source | Type | Live | Articles stored (2026-12-15) |
 |---|---|---|---|
-| `walla_sport` | RSS | on | 4,346 |
-| `israel_hayom_sport` | RSS + `/sport/` allowlist | on | 2,396 |
-| `ynet_sport` | RSS | on | 1,867 |
-| `one_sport` | public JSON (html_scrape adapter) | on (override, 2026-11-01, #258) | 3,316 |
-| `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 1,877 |
+| `walla_sport` | RSS | on | 4,448 |
+| `israel_hayom_sport` | RSS + `/sport/` allowlist | on | 2,459 |
+| `ynet_sport` | RSS | on | 1,903 |
+| `one_sport` | public JSON (html_scrape adapter) | on (override, 2026-11-01, #258) | 3,460 |
+| `sport5_sport` | news sitemaps + card subtitles (html_scrape adapter, whole site since 2026-11-30, #603) | on (override) | 2,048 |
 | `eurohoops`, `sportando` | RSS, English | off | post-MVP, with translation |
 
 A failed RSS fetch is recorded as a failure (#365), and so is a total Sport5 outage (#603) or a
@@ -201,8 +206,8 @@ reference mock is in [design/2026-11-13-feed-direction/](design/2026-11-13-feed-
 | `/preferences[/calibration\|learned\|muted]`, `/results`, `/account` | product pages (`/interests`, `/calibration` redirect) | session |
 | `/sources`, `/debug`, `/llm-qa` | ops console | admin |
 
-**Data modes** (`VITE_DATA_MODE`): `backend` is the real product (same-origin `/api` through the
-Vite proxy; the server decides everything). `local` (the default when unset) renders mock data
+**Data modes** (`VITE_DATA_MODE`): `backend` is the real product (same-origin `/api`: nginx on the
+host, the Vite proxy in development; the server decides everything). `local` (the default when unset) renders mock data
 through the **frozen** legacy JS engine (`src/engine/relevanceEngine.js`) in a lazy chunk; it is a
 UI preview, not the product's intelligence.
 
@@ -212,7 +217,8 @@ statistics, box scores, upcoming games). It mounts no router, auth or API client
 `npm run check:demo-bundle` enforces that in CI. Dark/light toggle persisted per device.
 
 **Browser verification:** `npm run capture:ui` (hermetic, needs Chrome). The Vite 500 KB chunk
-warning still fires in backend mode (#436 covers the admin debug-feed load).
+warning still fires in backend mode. Admin sessions fetch the debug feed (~15 MB) only while
+`/debug` is open (#436, fixed 2026-12-15).
 
 ---
 
@@ -312,10 +318,16 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 
 ## 10. Known limitations & risks
 
-- **Not always on.** Nothing starts the API, Vite or the worker at boot or after a crash, and
-  nothing alerts. The feed shows when it was last updated (#249), which is a signal, not an alert.
-- **Single machine, single SQLite file.** PC backups are manual (`backend/scripts/backup_db.py`,
-  WAL-safe, verified). The hosted nightly off-host backup exists in the repo but runs nowhere.
+- **No alerting.** The containers restart on crash and at boot, but nothing tells the owner when
+  ingestion stops; the dead-man check (healthchecks.io) is #634. The feed shows when it was last
+  updated (#249), which is a signal, not an alert.
+- **No off-host backup yet.** One host, one SQLite file. Each deploy takes a verified local copy;
+  the nightly encrypted B2 backup is implemented but disabled until #639 (a writeFiles-only key)
+  and a classic age recipient. Until then the PC's frozen cutover snapshot is the only copy off
+  the host, and it does not hold anything ingested since 2026-12-15 01:33Z.
+- **No email** from the host (SMTP not configured, #333): password reset cannot be delivered.
+- **Unofficial results APIs.** ESPN works only through `site.web.api.espn.com` from the host
+  (#635); the NBA's own CDN and stats APIs refuse it.
 - **Telegram off**, so push stories reach nobody (#251).
 - **No real usage** to train or validate the learning loop (milestone 10).
 - **Recall:** roughly one wanted story in four is still hidden (census gate feed+ recall ≈ 74%);
@@ -324,27 +336,29 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
   widening access (#200); React 18 (#428; the FastAPI cap was lifted 2026-11-17, audit L9). See
   [../AUDIT_REPORT.md](../AUDIT_REPORT.md) for the 2026-11-17 audit.
 - **Local worktree sprawl** on the owner's PC (40+ old worktrees) — housekeeping, not product.
+- **Hosting plan doc** ([HOSTING_PLAN.md](HOSTING_PLAN.md)) is the pre-decision proposal; what was
+  built and runs is [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
-## 11. Open work (GitHub, 2026-12-13)
+## 11. Open work (GitHub, 2026-12-15)
 
-- **Owner decisions:** #426 Census #3 held-out half. Decided 2026-12-11: M13 first (#427) and the
-  hosting topology (#267). Host bought 2026-12-11 (OVH VPS-1).
-- **M13 Off the owner's machine:** #268 provision (in progress: host locked and deployed on an
-  empty DB; waiting on the owner for the secrets, the iPhone check over the tailnet, B2 + age
-  recipient), then an ingestion trial, a B2 restore drill and #269 (real DB move, owner-run). Also
-  #262 hosted-model evaluation, #266 backups, #270 snapshots, #200 abuse gate, #319, #333 SMTP,
-  #335 Google QA.
-- **Feed quality (recommended next):** #508, measure missed merges on recent data and fix the
-  largest classes (this session fixed honour/ranking, same-game and live coverage from owner
-  reports); #619 handball misclassification; #583 census gate red.
+- **M13 Off the owner's machine (finish the cutover):** #269 acceptance (48 h without a cycle gap
+  over 15 min, running since 2026-12-15 01:34Z; one nightly off-host backup; docs done), which
+  needs **#639** (owner: B2 writeFiles-only key through the master key, classic age recipient)
+  → #266 backup + restore drill; #634 dead-man alert; #268 (provisioning done; close with the
+  owner); #262 hosted-model evaluation, #270 dev snapshots, #200 abuse gate, #319, #333 SMTP,
+  #335 Google QA. Owner step outside GitHub: add the tailnet redirect URI to the Google OAuth
+  client.
+- **M17 One story, one card:** #508, #584, #608, #627–#631 (missed duplicates; week scan in the
+  milestone's evidence).
+- **Feed quality:** #619 handball misclassification; #583 census gate red.
 - **M10 Live Pilot:** #22 PWA install, #251 Telegram (push precision fixed by #618), #252 pilot
   report, #253 owner acceptance, #364 clustering over-merges, #527.
-- **M11 Census #3:** #423 follow-ups, #426.
+- **M11 Census #3:** #423 follow-ups, #426 (owner decision: when to open the held-out half).
 - **M16 Feed with life:** #590–#598 (team mark shipped; #602 open).
-- **Unmilestoned:** feed UX (#484, #411), admin load (#436), dependency upgrades (#428 and the
-  Dependabot PRs #609–#614), and the classification issues in §8.
+- **Unmilestoned:** feed UX (#484, #411), dependency upgrades (#428 and the Dependabot PRs
+  #609–#614), #633 (tests reach api.one.co.il live), and the classification issues in §8.
 
 ---
 
@@ -353,18 +367,26 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
 Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.md](../backend/README.md),
 [../frontend/README.md](../frontend/README.md).
 
-- **Live runtime = the host** ([DEPLOYMENT.md](DEPLOYMENT.md) §18). Status: `ssh deploy@<host> status`
-  from the PC; admin shell: `ssh -i ~/.ssh/signal_admin ubuntu@<host>` over Tailscale.
+- **Live runtime = the host** ([DEPLOYMENT.md](DEPLOYMENT.md) §18). From the PC over Tailscale:
+  `ssh -i ~/.ssh/signal_deploy deploy@<host> status` (also `validate|deploy|rollback <sha>`);
+  admin shell `ssh -i ~/.ssh/signal_admin ubuntu@<host>`. A release: merge → run
+  `publish-images.yml` on `main` → `validate <sha>` → `deploy <sha>`.
+- **Host scripts and timers** (`/opt/signal/deploy`): after a merge that touches `deploy/`, refresh
+  with `git -C /root/signal-src pull` then `sudo bash /root/signal-src/deploy/host/bootstrap.sh
+  --admin-user ubuntu` (a locked host stays locked).
+- **Read the live DB** only read-only, through a one-off container:
+  `docker compose run --rm -T --no-deps api python …` with `sqlite3` `mode=ro`.
 - **The PC's worker is retired:** `scripts\worker.ps1` must not start it (one writer). Its local
   corpus is the frozen cutover copy.
-- **Preview a branch next to the live stack:** `scripts\preview.ps1 -Worktree <path>` copies the
+- **Preview a branch locally:** `scripts\preview.ps1 -Worktree <path>` copies the PC's (frozen)
   corpus into the worktree and starts an isolated API (:8010) and web app (:5180) with
   `DEPLOY_ENV=dev`, no scheduler, no LLM, and provider calls answering 503.
 - **Remote development:** `scripts/dev.sh` and `.devcontainer/` (`DEPLOY_ENV=dev`, empty DB);
   CI-exercised, no codespace created yet.
-- **Corpus safety:** back up before any write (`backend/scripts/backup_db.py`); run destructive or
-  benchmark work only against a copy (`DATABASE_URL=sqlite:///./data/<copy>.db`); never delete
-  `backend/data/signal_sports.db`.
+- **Corpus safety:** the live corpus is on the host. Back up before any write (the deploy script does;
+  by hand `backup_db.py` inside a one-off container), corrections through id-listed, dry-run-default
+  scripts only. On the PC, `backend/data/signal_sports.db` is the frozen pre-cutover copy and the
+  rollback point: never delete it; work on copies (`DATABASE_URL=sqlite:///./data/<copy>.db`).
 - **Demo publish:** on the host, `signal-demo.timer` (hourly); now: `sudo systemctl start
   signal-demo.service`; log: `journalctl -u signal-demo`.
 - **Worker restart:** the deploy script recreates it and waits for a cycle; by hand, between
@@ -401,3 +423,4 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 | 15 | New consumer UI (#461–#513) | merged 2026-11-15 (milestone still open) | Signal UI, filters, merged preferences, results redesign | FRONTEND_DESIGN_SYSTEM |
 | — | Results providers & detail (#517–#538) | 2026-11-15/16 | ESPN, EuroLeague, Winner, Bamboo; health/fallback; box scores; demo results | RESULTS |
 | — | Feed correctness from owner reports (2026-12-13) | 2026-12-13 | Trade pushes need a completed trade (#618/#621); clustering tiers H (honour, ranking; #622, #623) and G (same game; #624); live coverage hidden (#625); two reviewed row corrections | RELEVANCE_CONTRACT, CLUSTERING, RSS_QUALITY_GUARDRAILS §27–28 |
+| — | Cutover to the host (#268, #269; M13 still open) | 2026-12-15 | OVH VPS, locked to Tailscale; real corpus moved with matching hash and counts; worker, API, web and the hourly demo publish on the host (#636); phone fixes #640–#642 (#436); ESPN host #635; docs #643 | DEPLOYMENT §18 |

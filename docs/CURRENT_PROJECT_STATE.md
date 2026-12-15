@@ -19,7 +19,7 @@ container, `gh issue list` ([DEPLOYMENT.md](DEPLOYMENT.md) §18).
 | Area | State (verified 2026-12-15) |
 |---|---|
 | Where it runs | **The hosted VPS** (OVHcloud VPS-1, Gravelines: 2 vCPU, 4 GB, 40 GB, Ubuntu 24.04), `DEPLOY_ENV=hosted`, Docker Compose. **Cut over 2026-12-15** (#269): the PC's corpus was frozen, copied with a matching sha256 and per-table counts, and installed on the host. Private: reachable only over Tailscale (SSH and the app); no public port. Map and operations: [DEPLOYMENT.md](DEPLOYMENT.md) §18 |
-| Release | `main` images from GHCR, pinned by digest; deployed with `ssh deploy@<host> deploy <sha>` (validate → backup → recreate → verify one cycle → automatic rollback on failure). Live release `a100f57` (2026-12-15 05:07Z), recorded in the host's `deploy/releases.log`. Six releases on cutover day, each verified by a completed cycle |
+| Release | `main` images from GHCR, pinned by digest. **Demo first, then production** (owner rule 2026-12-15): `ssh deploy@<host> stage <sha>` puts a release on the public demo only; after the owner checks it, `deploy <sha>` (refused unless staged; validate → backup → recreate → verify one cycle → automatic rollback on failure) and the demo follows production again. Live release `a100f57` (2026-12-15 05:07Z), recorded in the host's `deploy/releases.log`. Six releases on cutover day, each verified by a completed cycle |
 | Worker | **Running on the host** (container `worker`, profile on), every 300 s behind the DB lease; restarts with Docker (`unless-stopped`) and at boot. First host cycle 2026-12-15 01:42Z succeeded; 38 cycles succeeded and none failed by 05:22Z, max gap 9 min (deploys). **The PC must never run its worker again** (one corpus, one writer) |
 | API + web | **Running on the host** (containers `api`, `web`); nginx serves the SPA and proxies `/api` on 127.0.0.1:8080, fronted by Tailscale Serve (HTTPS, tailnet only). Phone check passed 2026-12-15 (after #640 stream+gzip, #641 api memory 1.5 GB, #642/#436 debug feed on demand) |
 | Public demo | **Live**, published **from the host** hourly (`signal-demo.timer`, #636/#637; first publish 2026-12-15 03:24Z). The PC task `SignalSportsDemoPublish` is disabled and must stay so ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
@@ -370,7 +370,8 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 - **Live runtime = the host** ([DEPLOYMENT.md](DEPLOYMENT.md) §18). From the PC over Tailscale:
   `ssh -i ~/.ssh/signal_deploy deploy@<host> status` (also `validate|deploy|rollback <sha>`);
   admin shell `ssh -i ~/.ssh/signal_admin ubuntu@<host>`. A release: merge → run
-  `publish-images.yml` on `main` → `validate <sha>` → `deploy <sha>`.
+  `publish-images.yml` on `main` → `stage <sha>` → the owner checks the demo → `deploy <sha>`
+  ([DEPLOYMENT.md](DEPLOYMENT.md) §10).
 - **Host scripts and timers** (`/opt/signal/deploy`): after a merge that touches `deploy/`, refresh
   with `git -C /root/signal-src pull` then `sudo bash /root/signal-src/deploy/host/bootstrap.sh
   --admin-user ubuntu` (a locked host stays locked).
@@ -379,7 +380,8 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 - **The PC's worker is retired:** `scripts\worker.ps1` must not start it (one writer). Its local
   corpus is the frozen cutover copy.
 - **Environments (owner decision, 2026-12-15):** production = the host. The public demo is the
-  GET-only staging view (publish on request, [DEPLOYMENT.md](DEPLOYMENT.md) §17). Development =
+  GET-only staging view: new releases go there first, production only after the owner has
+  looked; fresh data on request ([DEPLOYMENT.md](DEPLOYMENT.md) §10, §17). Development =
   the PC on a copy of the corpus, refreshed from a host backup **on the owner's request** (no
   scheduled dev snapshots for now, #270). Dev and prod share the API keys at the current scale.
 - **Preview a branch locally:** `scripts\preview.ps1 -Worktree <path>` copies the PC's (frozen)

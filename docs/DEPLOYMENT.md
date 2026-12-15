@@ -363,10 +363,34 @@ run with the PC worker's fetches for the same hour.
 
 ## 10. Deploy and rollback
 
-**Implemented and rehearsed in CI against a local registry** (`deploy/rehearse-deploy.sh` in
-`images.yml`): validate, a first deploy on an empty host, a second release, rollback, and the
-automatic rollback of a broken release, plus the SSH forced command's allowlist. **Never run on a
-host or against GHCR.**
+**Implemented, rehearsed in CI against a local registry** (`deploy/rehearse-deploy.sh` in
+`images.yml`: validate, the staging gate, stage/unstage, a first deploy on an empty host, a second
+release, rollback, the automatic rollback of a broken release, and the SSH forced command's
+allowlist) **and used on the live host since 2026-12-15.**
+
+**Release flow: demo first, then production** (owner rule, 2026-12-15). The public demo is the
+staging view (GET-only, §17). Every new release goes to the demo first; the owner looks at it;
+only then is it deployed. Most of the time demo and production run the same release.
+
+```bash
+# 1. merge to main → CI green → publish-images.yml on main (confirm=publish)
+ssh deploy@<host> stage    <40-hex sha>          # demo only: export + bundle from <sha>; prod unchanged
+#    … the owner checks signal-sports-demo.web.app …
+ssh deploy@<host> deploy   <40-hex sha>          # refused unless <sha> is the staged release
+#    success drops the staging pin: demo and prod are the same again
+ssh deploy@<host> unstage                        # abandon a staged release; demo back to prod
+```
+
+- `stage` resolves both digests, runs the same preflight as a deploy, writes
+  `/opt/signal/deploy/staging.env` and publishes the demo at once (`demo-publish.sh --wait`); a
+  failed publish leaves nothing staged. The hourly timer keeps publishing the staged release
+  until it is deployed or unstaged. The export runs the staged backend image against the live
+  DB opened read-only (`mode=ro` + `query_only`), so a staged release cannot write; if it needs a
+  column the live DB does not have yet, its export fails and the demo keeps its last snapshot.
+- `deploy` refuses a sha that is not the staged release. `--skip-staging` bypasses the gate for a
+  first deploy or an emergency; the SSH forced command never allows it (admin identity only).
+- `rollback` is not gated: it returns to a release production already ran.
+- `status` shows the staged release, if any.
 
 One workflow for A and B (HOSTING_PLAN §9.1): CI builds; the owner publishes a commit's images
 (`publish-images.yml`, manual); the owner deploys **from the PC** with a separate SSH identity
@@ -374,7 +398,9 @@ whose only power is a forced command. No dev environment holds a production cred
 
 ```bash
 ssh deploy@<host> validate <40-hex sha>          # resolve digests + preflight; changes nothing
-ssh deploy@<host> deploy   <40-hex sha>          # class 1 (default) or --class 2
+ssh deploy@<host> stage    <40-hex sha>          # the demo only (above)
+ssh deploy@<host> deploy   <40-hex sha>          # class 1 (default) or --class 2; must be staged
+ssh deploy@<host> unstage
 ssh deploy@<host> rollback
 ssh deploy@<host> status
 ```
@@ -778,9 +804,10 @@ console (owner); the hosted-model evaluation (#262); dev snapshots (#270).
 
 **Role (owner decision, 2026-12-15): the demo is the staging view, GET-only.** It shows guy's
 feed and results from the live data for anything that reads. It never sends a POST and has no
-write path (the bundle guard enforces it). For fresh data on request, publish now on the host:
-`sudo systemctl start signal-demo.service` (prod ingests every 5 minutes, so no extra cycle is
-needed). Testing writes will need either an extension of the demo or a separate environment,
+write path (the bundle guard enforces it). A new release reaches it first (`stage <sha>`, §10)
+and production only after the owner has looked; otherwise it shows the production release. For
+fresh data on request, publish now on the host: `sudo systemctl start signal-demo.service`
+(prod ingests every 5 minutes, so no extra cycle is needed). Testing writes will need either an extension of the demo or a separate environment,
 decided when that need comes. There is no separate staging host.
 
 A static copy of the live feed of profile `guy` on Firebase Hosting (project

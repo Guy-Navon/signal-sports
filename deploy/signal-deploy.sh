@@ -6,10 +6,18 @@
 #   signal-deploy.sh validate <git-sha>             NON-MUTATING: resolve digests, preflight,
 #                                                   print the plan. Pulls into the local image
 #                                                   cache only; no config or container changes
+#   signal-deploy.sh stage    <git-sha>             publish <git-sha> to the public demo ONLY
+#                                                   (the staging view, GET-only); prod unchanged
+#   signal-deploy.sh unstage                        drop the staged release; the demo follows prod
 #   signal-deploy.sh deploy   <git-sha> [--class 1|2] [--no-wait-cycle]
 #   signal-deploy.sh deploy   <git-sha> --class 3 --plan-acknowledged
 #   signal-deploy.sh rollback                       back to the previous release's digests
 #   signal-deploy.sh status
+#
+# Staging gate (owner rule, 2026-12-15): production gets only a release that is
+# on the demo first. `deploy <sha>` refuses unless <sha> is the staged release;
+# after it succeeds the staging pin is dropped (demo and prod are the same again).
+# --skip-staging bypasses the gate; the SSH forced command never allows it.
 #
 # deploy:
 #   1. resolve <repo>/signal-{backend,web}:sha-<git-sha> to immutable DIGESTS
@@ -32,6 +40,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 RELEASES="$SIGNAL_DEPLOY_DIR/releases.log"
 ENV_FILE="$SIGNAL_DEPLOY_DIR/.env"
+STAGING_FILE="$SIGNAL_DEPLOY_DIR/staging.env"
+# How a staged release reaches the demo. Rehearsals replace it with a stub.
+DEMO_PUBLISH=${SIGNAL_DEMO_PUBLISH:-$HERE/demo-publish.sh}
 MIN_FREE_MB=${SIGNAL_MIN_FREE_MB:-2048}
 WAIT_SECONDS=${SIGNAL_DEPLOY_WAIT_SECONDS:-180}
 
@@ -121,6 +132,17 @@ current_images() {
 
 record() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$RELEASES"; }
 
+# The staged release's sha, or nothing.
+staged_sha() {
+  [ -r "$STAGING_FILE" ] || return 0
+  sed -n 's/^STAGED_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$STAGING_FILE" | head -1
+}
+
+publish_demo() {
+  log "publishing the demo ($1)"
+  "$DEMO_PUBLISH" --wait
+}
+
 cmd=${1:-}
 [ -n "$cmd" ] || usage
 shift
@@ -132,18 +154,28 @@ case "$cmd" in
     [ $# -ge 1 ] || usage
     sha=$1; shift
     valid_sha "$sha"
-    class=1; wait_cycle=1; acknowledged=0
+    class=1; wait_cycle=1; acknowledged=0; skip_staging=0
     while [ $# -gt 0 ]; do
       case "$1" in
         --class) class=${2:-}; shift 2 ;;
         --no-wait-cycle) wait_cycle=0; shift ;;
         --plan-acknowledged) acknowledged=1; shift ;;
+        --skip-staging) skip_staging=1; shift ;;
         *) usage ;;
       esac
     done
     [[ "$class" =~ ^[123]$ ]] || die "--class must be 1, 2 or 3"
     [ "$class" != 3 ] || [ "$acknowledged" = 1 ] \
       || die "class 3 (data semantics) needs a written plan and --plan-acknowledged (HOSTING_PLAN §12.5)"
+
+    staged=$(staged_sha)
+    if [ "$cmd" = deploy ] && [ "$staged" != "$sha" ]; then
+      if [ "$skip_staging" = 1 ]; then
+        log "warning: deploying $sha WITHOUT staging it on the demo first (--skip-staging)"
+      else
+        die "$sha is not on the demo (staged: ${staged:-none}). Run 'stage $sha', check the demo, then deploy."
+      fi
+    fi
 
     r=$(repo)
     new_backend=$(resolve_digest "$r/signal-backend:sha-$sha")
@@ -177,6 +209,10 @@ case "$cmd" in
     if bring_up_and_verify "$since" "$wait_cycle"; then
       record "deployed sha=$sha class=$class backend=$new_backend web=$new_web previous_backend=$old_backend previous_web=$old_web"
       log "deployed $sha"
+      if [ "$staged" = "$sha" ]; then
+        rm -f "$STAGING_FILE"
+        log "staging pin dropped: the demo and production run the same release again"
+      fi
       exit 0
     fi
     record "FAILED sha=$sha class=$class backend=$new_backend web=$new_web"
@@ -191,6 +227,40 @@ case "$cmd" in
       die "deploy of $sha failed and was rolled back; the previous release is running"
     fi
     die "deploy of $sha failed AND the rollback did not verify; check 'status' and the logs now"
+    ;;
+
+  stage)
+    [ $# -eq 1 ] || usage
+    sha=$1
+    valid_sha "$sha"
+    r=$(repo)
+    st_backend=$(resolve_digest "$r/signal-backend:sha-$sha")
+    st_web=$(resolve_digest "$r/signal-web:sha-$sha")
+    preflight "$st_backend" "$st_web"
+    tmp=$(mktemp "$STAGING_FILE.XXXXXX")
+    printf 'STAGED_SHA=%s\nSTAGED_BACKEND_IMAGE=%s\nSTAGED_WEB_IMAGE=%s\nSTAGED_AT=%s\n' \
+      "$sha" "$st_backend" "$st_web" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp"
+    chmod 0644 "$tmp"
+    mv "$tmp" "$STAGING_FILE"
+    if ! publish_demo "staged $sha"; then
+      rm -f "$STAGING_FILE"
+      die "the demo publish of $sha failed; nothing is staged and production is unchanged"
+    fi
+    record "staged sha=$sha backend=$st_backend web=$st_web"
+    log "staged $sha on the demo. Production is unchanged. Check the demo, then: deploy $sha"
+    ;;
+
+  unstage)
+    [ $# -eq 0 ] || usage
+    dropped=$(staged_sha)
+    if [ -z "$dropped" ]; then
+      log "nothing is staged; the demo already follows production"
+      exit 0
+    fi
+    rm -f "$STAGING_FILE"
+    record "unstaged sha=$dropped"
+    publish_demo "production" || die "staging dropped, but republishing the demo failed; the hourly timer retries"
+    log "unstaged $dropped; the demo shows production again"
     ;;
 
   rollback)
@@ -217,6 +287,11 @@ case "$cmd" in
     echo "  backend ${SIGNAL_BACKEND_IMAGE:-?}"
     echo "  web     ${SIGNAL_WEB_IMAGE:-?}"
     echo "worker profile: $(worker_enabled && echo on || echo off)"
+    if [ -n "$(staged_sha)" ]; then
+      echo "staging (demo): $(staged_sha), not in production yet"
+    else
+      echo "staging (demo): none, the demo follows production"
+    fi
     compose --profile worker ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' 2> /dev/null || compose ps
     curl -fsS -m 10 "$(health_url)" > /dev/null && echo "health through nginx: ok" || echo "health through nginx: FAILED"
     if worker_enabled; then

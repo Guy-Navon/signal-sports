@@ -6,15 +6,17 @@
 #   restrict,command="/usr/local/sbin/signal-deploy-ssh" ssh-ed25519 AAAA... deploy-from-pc
 #
 # `restrict` turns off forwarding, PTY and agent; the key can do nothing but this.
-# Allowed: deploy <sha> [--class 1|2] | validate <sha> | rollback | status.
+# Allowed: deploy <sha> [--class 1|2] | validate <sha> | stage <sha> | unstage |
+# rollback | status. Never --skip-staging: production only gets a release that
+# was on the demo first (owner rule, 2026-12-15).
 # Class 3 (data semantics) is deliberately NOT allowed here: it needs the admin
 # identity and a written plan (docs/DEPLOYMENT.md).
 set -eu
 cmd=${SSH_ORIGINAL_COMMAND:-}
-if printf '%s\n' "$cmd" | grep -Eqx '(deploy|validate) [0-9a-f]{40}( --class [12])?( --no-wait-cycle)?|rollback|status'; then
+if printf '%s\n' "$cmd" | grep -Eqx '(deploy|validate) [0-9a-f]{40}( --class [12])?( --no-wait-cycle)?|stage [0-9a-f]{40}|unstage|rollback|status'; then
   # Word splitting is intended: the whole line already matched the allowlist.
   # shellcheck disable=SC2086
   exec sudo -n /opt/signal/deploy/signal-deploy.sh $cmd
 fi
-echo "refused. Allowed: deploy <40-hex sha> [--class 1|2] [--no-wait-cycle], validate <sha>, rollback, status" >&2
+echo "refused. Allowed: stage <40-hex sha>, unstage, deploy <sha> [--class 1|2] [--no-wait-cycle], validate <sha>, rollback, status" >&2
 exit 2

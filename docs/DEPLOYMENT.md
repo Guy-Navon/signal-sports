@@ -797,8 +797,8 @@ addressed here):
 
 As of 2026-12-15: the nightly off-host backup and a restore drill from B2 (§7; #639 → #266);
 alerting (§8; #634); the 48-hour no-gap acceptance of the cutover (#269); SMTP for password reset
-and verification mail (#333); the Google OAuth redirect URI for the tailnet origin in the Google
-console (owner); the hosted-model evaluation (#262); dev snapshots (#270).
+and verification mail (#333); the hosted-model evaluation (#262); dev snapshots (#270). The
+Google OAuth redirect URI for the tailnet origin is registered (owner, 2026-12-15).
 
 ## 17. Public read-only demo (#458)
 
@@ -930,4 +930,4 @@ name belongs in git.
 | Logs | `docker compose logs <service>` (json-file, rotated 5 × 10 MB); `journalctl -u signal-demo` |
 | Off-host backups | **Not yet** (#639 → #266). Until then the PC's cutover snapshot is the only copy outside the host |
 | Email | `MAIL_BACKEND=smtp` with no SMTP server: nothing is sent (#333) |
-| Sign-in | Password; Google configured for the tailnet origin (redirect URI to be added in the Google console). Signup closed |
+| Sign-in | Password; Google configured for the tailnet origin (redirect URI registered in the Google console, 2026-12-15). Signup closed |

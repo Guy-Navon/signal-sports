@@ -90,3 +90,36 @@ it("keeps regular-user feedback session-derived and clears it on account switch"
   await act(async () => { renderer.update(app.element()); });
   expect(app.context().feedback).toEqual([]);
 });
+
+it("an admin feed load does not download the debug feed (#436)", async () => {
+  const app = await mount("admin");
+  const api = await import("@/api/client");
+  await act(async () => { app.context().setActiveProfileId("guy"); });
+  expect(api.getFeed).toHaveBeenCalledWith("guy");
+  expect(api.getDebugFeed).not.toHaveBeenCalled();
+  expect(app.context().debugItems).toEqual([]);
+});
+
+it("the debug feed loads only while the Debug surface wants it, per viewed profile (#436)", async () => {
+  const app = await mount("admin");
+  const api = await import("@/api/client");
+  vi.mocked(api.getDebugFeed).mockResolvedValue([{ article: { id: "rss_dbg", title: "t" }, decision: "hidden" }]);
+  await act(async () => { app.context().setActiveProfileId("guy"); });
+  await act(async () => { app.context().setDebugFeedWanted(true); });
+  expect(api.getDebugFeed).toHaveBeenCalledTimes(1);
+  expect(api.getDebugFeed).toHaveBeenLastCalledWith("guy");
+  expect(app.context().debugItems).toHaveLength(1);
+  await act(async () => { app.context().setActiveProfileId("casual_deni_fan"); });
+  expect(api.getDebugFeed).toHaveBeenLastCalledWith("casual_deni_fan");
+  await act(async () => { app.context().setDebugFeedWanted(false); });
+  vi.mocked(api.getDebugFeed).mockClear();
+  await act(async () => { app.context().setActiveProfileId("guy"); });
+  expect(api.getDebugFeed).not.toHaveBeenCalled();
+});
+
+it("a regular user never requests the debug feed, even if a surface asks (#436)", async () => {
+  const app = await mount("user");
+  const api = await import("@/api/client");
+  await act(async () => { app.context().setDebugFeedWanted(true); });
+  expect(api.getDebugFeed).not.toHaveBeenCalled();
+});

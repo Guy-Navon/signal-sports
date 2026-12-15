@@ -1,4 +1,4 @@
-import React, { lazy, useState, useMemo } from "react";
+import React, { lazy, useEffect, useState, useMemo } from "react";
 import { useApp } from "@/context/AppContext";
 import { Bug, Search, GitCompare, FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,13 @@ const STAT_TILES = [
 ];
 
 export default function Debug() {
-  const { debugItems, activeProfile, activeProfileId, isBackendMode } = useApp();
+  const { debugItems, debugLoading, setDebugFeedWanted, activeProfile, activeProfileId,
+    isBackendMode } = useApp();
+  // The debug feed is large; it is fetched only while this page is open (#436).
+  useEffect(() => {
+    setDebugFeedWanted(true);
+    return () => setDebugFeedWanted(false);
+  }, [setDebugFeedWanted]);
   const [filterDecision, setFilterDecision] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("debug");
@@ -80,7 +86,7 @@ export default function Debug() {
         subtitle={
           <>
             פרופיל פעיל: <span className="text-signal-high">{activeProfile?.displayName}</span> ·{" "}
-            {visibleCount} מוצגים, {hiddenCount} מוסתרים
+            {debugLoading ? "טוען…" : `${visibleCount} מוצגים, ${hiddenCount} מוסתרים`}
           </>
         }
       />

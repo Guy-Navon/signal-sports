@@ -524,7 +524,7 @@ def me_delete_account_google_start(
     from app.core.config import settings
     from app.services import google_oauth
 
-    cfg = google_oauth.google_config()
+    cfg = google_oauth.google_config(host=request.headers.get("host"))
     if cfg is None:
         raise HTTPException(status_code=404, detail="Not Found")
     identity = google_oauth.linked_identity(session, user.id)
@@ -571,7 +571,7 @@ def me_google_link_start(
     from app.core.config import settings
     from app.services import google_oauth
 
-    cfg = google_oauth.google_config()
+    cfg = google_oauth.google_config(host=request.headers.get("host"))
     if cfg is None:
         raise HTTPException(status_code=404, detail="Not Found")
     if not user.password_hash:

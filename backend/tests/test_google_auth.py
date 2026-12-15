@@ -874,3 +874,49 @@ def test_the_certificate_fetch_has_a_bounded_timeout(monkeypatch):
     transport = REAL_CERTS_TRANSPORT()
     google_oauth.verify_id_token(make_token(), CFG, nonce="nonce-1", request=transport)
     assert seen["timeout"] == google_oauth.TOKEN_TIMEOUT_SECONDS
+
+
+# ── Two origins, one Google client (#652) ─────────────────────────────────────
+# The app is reachable on the tailnet name and on a public name. Google needs
+# the redirect URI of the origin the browser is on (the state cookie lives
+# there), so GOOGLE_OAUTH_REDIRECT_URI may list several, comma-separated, and
+# the one whose host matches the request's Host is used for the whole round trip.
+
+TAILNET_URI = "https://signal-prod.tail1234.ts.net/api/auth/google/callback"
+PUBLIC_URI = "https://signal.example.net/api/auth/google/callback"
+
+
+@pytest.mark.parametrize("host, expected", [
+    ("signal.example.net", PUBLIC_URI),
+    ("SIGNAL.example.net", PUBLIC_URI),
+    ("signal-prod.tail1234.ts.net", TAILNET_URI),
+    ("unknown.example", TAILNET_URI),  # no match: the first one, as before
+    (None, TAILNET_URI),
+])
+def test_redirect_uri_follows_the_request_host(monkeypatch, host, expected):
+    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URI", f"{TAILNET_URI}, {PUBLIC_URI}")
+    assert google_oauth.google_config(host=host).redirect_uri == expected
+
+
+def test_a_single_redirect_uri_is_unchanged(monkeypatch):
+    assert google_oauth.google_config(host="anything.example").redirect_uri == REDIRECT_URI
+    assert google_oauth.redirect_uris() == (REDIRECT_URI,)
+
+
+def test_start_and_callback_use_the_redirect_uri_of_the_origin_in_use(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URI", f"{TAILNET_URI},{PUBLIC_URI}")
+    google = GoogleReturns(monkeypatch, sub="sub-public", email="public.friend@gmail.com")
+    seen = []
+    real_call = google.__call__
+
+    def recording(cfg, code, code_verifier):
+        seen.append(cfg.redirect_uri)
+        return real_call(cfg, code, code_verifier)
+
+    monkeypatch.setattr(google_oauth, "exchange_code", recording)
+    c = TestClient(client.app, base_url="http://signal.example.net")
+    state, query = _start(c)
+    assert query["redirect_uri"][0] == PUBLIC_URI
+    response = _callback(c, state)
+    assert response.status_code == 302 and response.headers["location"] == "/"
+    assert seen == [PUBLIC_URI]

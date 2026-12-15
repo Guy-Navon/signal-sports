@@ -34,7 +34,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Optional
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import httpx
 from sqlalchemy import delete, select
@@ -97,12 +97,37 @@ def reset_rate_limiters() -> None:
     _start_limiter.reset()
 
 
-def google_config() -> Optional[GoogleConfig]:
-    """Read at request time. Enabled only when all three values are set."""
-    values = [os.environ.get(name, "").strip() for name in _ENV]
-    if not all(values):
+def redirect_uris() -> tuple[str, ...]:
+    """GOOGLE_OAUTH_REDIRECT_URI, which may list several URIs, comma-separated:
+    one per origin the app is served on (the tailnet name and the public name,
+    #652). Each must also be registered in the Google console."""
+    raw = os.environ.get("GOOGLE_OAUTH_REDIRECT_URI", "")
+    return tuple(u.strip() for u in raw.split(",") if u.strip())
+
+
+def _redirect_for_host(uris: tuple[str, ...], host: Optional[str]) -> str:
+    """The URI whose host is the request's Host, else the first one. The state
+    cookie lives on the origin the browser is on, so Google must send it back
+    there; start and callback both run on that origin and pick the same URI. A
+    forged Host only selects another configured URI, which Google then refuses
+    as a mismatch with the authorization request."""
+    if host:
+        wanted = host.strip().lower().split(":")[0]
+        for uri in uris:
+            if (urlparse(uri).hostname or "") == wanted:
+                return uri
+    return uris[0]
+
+
+def google_config(host: Optional[str] = None) -> Optional[GoogleConfig]:
+    """Read at request time. Enabled only when all three values are set.
+    ``host`` is the request's Host header (see _redirect_for_host)."""
+    client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+    uris = redirect_uris()
+    if not (client_id and client_secret and uris):
         return None
-    return GoogleConfig(*values)
+    return GoogleConfig(client_id, client_secret, _redirect_for_host(uris, host))
 
 
 def partially_configured() -> bool:

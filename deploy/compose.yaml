@@ -1,7 +1,10 @@
 # Signal Sports — production stack (#263). The contract is docs/DEPLOYMENT.md.
 #
-#   web    nginx: the SPA + a same-origin proxy to api. The ONLY published port,
-#          bound to loopback; Tailscale Serve fronts it. Never use Funnel.
+#   web    nginx: the SPA + a same-origin proxy to api. Published on loopback
+#          only; Tailscale Serve fronts it (the tailnet name). Never use Funnel.
+#   caddy  the PUBLIC name (#652): Let's Encrypt TLS on 80/443 -> web, with the
+#          ops/dev/debug API hidden (caddy/Caddyfile). Behind the "public"
+#          profile: it runs only when COMPOSE_PROFILES includes "public".
 #   api    uvicorn, one process, no scheduler.
 #   worker the ingestion scheduler. Behind the "worker" profile, so it starts
 #          only when explicitly enabled (COMPOSE_PROFILES=worker).
@@ -20,7 +23,11 @@
 #   SIGNAL_DATA_DIR       host dir for the corpus    (default ./data)
 #   SIGNAL_WEB_BIND       listen address             (default 127.0.0.1)
 #   SIGNAL_WEB_PORT       listen port                (default 8080)
-#   COMPOSE_PROFILES      "worker" to run the worker (default: no worker)
+#   COMPOSE_PROFILES      "worker" to run the worker, "public" for caddy
+#                         (comma-separated; default: neither)
+#   SIGNAL_PUBLIC_DOMAIN  the public host name, e.g. signal.example.net (caddy)
+#   SIGNAL_CADDY_DATA_DIR host dir for certificates, owned 10002:10002
+#                         (default ./caddy-data)
 # Only for the unused db service (profile "postgres"):
 #   SIGNAL_POSTGRES_IMAGE     default: postgres:18-alpine pinned by digest
 #   SIGNAL_POSTGRES_ENV_FILE  POSTGRES_* settings     (default ./postgres.env)
@@ -62,7 +69,12 @@ x-backend: &backend
 services:
   api:
     <<: *backend
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # --proxy-headers: request.client.host is the address nginx resolved (it
+    # sends exactly one X-Forwarded-For entry), so the per-client rate limiters
+    # see real clients, not nginx (#652). "*" is safe because only containers
+    # on the internal network can reach this port; it is never published.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
     healthcheck:
       test: ["CMD", "python", "-m", "app.healthcheck", "api"]
       interval: 30s
@@ -122,6 +134,49 @@ services:
     mem_limit: 128m
     restart: unless-stopped
     logging: *logging
+    networks: [default, edge]
+
+  # The public front door (#652). On its own network with web only, so it can
+  # never reach api directly. Runs as an unprivileged user; binding 80/443
+  # works through the namespaced sysctl, not a capability (no-new-privileges
+  # would drop the image's file capability anyway).
+  caddy:
+    profiles: ["public"]
+    image: ${SIGNAL_CADDY_IMAGE:-caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0}
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      # Interpolated even when the profile is off, so no `:?` here;
+      # signal-deploy.sh refuses the public profile without it.
+      SIGNAL_PUBLIC_DOMAIN: ${SIGNAL_PUBLIC_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./caddy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+      - type: bind
+        source: ${SIGNAL_CADDY_DATA_DIR:-./caddy-data}
+        target: /data
+    user: "10002:10002"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    read_only: true
+    tmpfs:
+      - /config:size=1m,mode=0700,uid=10002,gid=10002
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks: [edge]
+    stop_grace_period: 10s
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logging
 
   # GROUNDWORK ONLY (docs/DEPLOYMENT.md, "Postgres groundwork"): nothing
   # connects to it, nothing depends on it, it publishes no port. Do not point
@@ -177,3 +232,8 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     logging: *logging
+
+networks:
+  default: {}
+  # caddy <-> web only (#652).
+  edge: {}

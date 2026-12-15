@@ -376,19 +376,20 @@ def _google_state_cookie() -> str:
     return f"{settings.auth_cookie_name}_oauth"
 
 
-def _require_google() -> google_oauth.GoogleConfig:
-    cfg = google_oauth.google_config()
+def _require_google(request: Request) -> google_oauth.GoogleConfig:
+    # The Host picks the redirect URI of the origin in use (#652).
+    cfg = google_oauth.google_config(host=request.headers.get("host"))
     if cfg is None:
         raise HTTPException(status_code=404, detail="Not Found")
     return cfg
 
 
 @router.post("/google/start", response_model=GoogleStartResponse)
-def google_start(response: Response, session: Session = Depends(get_session)):
+def google_start(request: Request, response: Response, session: Session = Depends(get_session)):
     """Begin a Google sign-in. CSRF-checked (POST); the browser then navigates
     to the returned URL. The raw state goes into a short-lived HttpOnly
     cookie scoped to /api/auth/google; only its hash is stored."""
-    cfg = _require_google()
+    cfg = _require_google(request)
     try:
         url, state = google_oauth.start_login(session, cfg)
     except auth_service.RateLimitExceeded:
@@ -429,7 +430,7 @@ def google_callback(
     """Google's redirect back. A deliberate state-changing GET, protected by
     the state cookie (must equal ``state``), the single-use pending row, PKCE
     and the nonce. Redirects only to fixed paths (no return_to parameter)."""
-    cfg = _require_google()
+    cfg = _require_google(request)
     # Account-bound attempts (delete #331, link #330) report back to the
     # Account page; the peek is read-only and only picks where failures show.
     intent = google_oauth.pending_intent(session, state)
@@ -508,13 +509,14 @@ def google_verification_peek(payload: VerificationTokenRequest, session: Session
 @router.post("/verification/google/start", response_model=GoogleStartResponse)
 def google_verification_start(
     payload: VerificationTokenRequest,
+    request: Request,
     response: Response,
     session: Session = Depends(get_session),
 ):
     """The link's second step: a Google sign-in bound to this registration's
     current token. Opening the link alone activates nothing; only the
     callback, as the same Google account with the same address, does."""
-    cfg = _require_google()
+    cfg = _require_google(request)
     try:
         url, state = google_oauth.start_registration_verification(
             session, cfg, raw_token=payload.token)

@@ -33,6 +33,8 @@
 #   --lock-ssh               keys only, no root login, no public port 22: SSH only
 #                            over Tailscale. Refused unless Tailscale is up and the
 #                            admin has logged in with a key from a Tailscale address.
+#   --public-web             ufw allows 80/tcp and 443/tcp for the public name
+#                            (#652; the caddy service). Without it they are closed.
 set -euo pipefail
 
 SRC_DEPLOY=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -44,6 +46,7 @@ SWAP_MB=1024
 SKIP_TAILSCALE=0
 SKIP_FIREWALL=0
 LOCK_SSH=0
+PUBLIC_WEB=0
 ALREADY_LOCKED=0
 DOCKER_GPG_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 
@@ -59,7 +62,8 @@ while [ $# -gt 0 ]; do
     --skip-tailscale) SKIP_TAILSCALE=1; shift ;;
     --skip-firewall) SKIP_FIREWALL=1; shift ;;
     --lock-ssh) LOCK_SSH=1; shift ;;
-    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+    --public-web) PUBLIC_WEB=1; shift ;;
+    -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
 done
@@ -175,6 +179,8 @@ done
 grep -q 'AGE-SECRET-KEY' /etc/signal/* 2> /dev/null && die "a PRIVATE age key is in /etc/signal: remove it (only public recipients belong on the host)"
 install -d -m 0755 -o root -g root /srv/signal /srv/signal/prod
 install -d -m 0700 -o "$SERVICE_UID" -g "$SERVICE_UID" /srv/signal/prod/data
+# Certificates of the public name (#652), written by the caddy container (uid 10002).
+install -d -m 0700 -o 10002 -g 10002 /srv/signal/caddy
 
 # ── 5. Identities: admin (sudo, keys) and deploy (forced command only) ──────
 log "5/9 users"
@@ -307,9 +313,18 @@ if [ "$SKIP_FIREWALL" -eq 0 ]; then
   else
     ufw allow 22/tcp comment 'public ssh until --lock-ssh' > /dev/null
   fi
+  if [ "$PUBLIC_WEB" -eq 1 ]; then
+    ufw allow 80/tcp comment 'public web: ACME + redirect (#652)' > /dev/null
+    ufw allow 443/tcp comment 'public web (#652)' > /dev/null
+  else
+    ufw delete allow 80/tcp > /dev/null 2>&1 || true
+    ufw delete allow 443/tcp > /dev/null 2>&1 || true
+  fi
   ufw --force enable > /dev/null
-  # The web port is published on 127.0.0.1 only (compose.yaml), so Docker's own
-  # iptables rules expose nothing publicly; Tailscale Serve fronts it.
+  # The web port is published on 127.0.0.1 only (compose.yaml); Tailscale Serve
+  # fronts it. NOTE: ports Docker publishes (caddy's 80/443, profile "public")
+  # bypass ufw through Docker's own iptables rules, so the real switch for the
+  # public name is COMPOSE_PROFILES; the rules above keep ufw's view honest.
 else
   log "9/9 ufw skipped"
 fi

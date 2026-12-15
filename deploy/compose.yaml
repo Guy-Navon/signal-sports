@@ -26,6 +26,8 @@
 #   COMPOSE_PROFILES      "worker" to run the worker, "public" for caddy
 #                         (comma-separated; default: neither)
 #   SIGNAL_PUBLIC_DOMAIN  the public host name, e.g. signal.example.net (caddy)
+#   SIGNAL_PUBLIC_BIND    the host's public IPv4 caddy listens on (required with
+#                         Tailscale Serve on the same host; see compose below)
 #   SIGNAL_CADDY_DATA_DIR host dir for certificates, owned 10002:10002
 #                         (default ./caddy-data)
 # Only for the unused db service (profile "postgres"):
@@ -150,9 +152,11 @@ services:
       # Interpolated even when the profile is off, so no `:?` here;
       # signal-deploy.sh refuses the public profile without it.
       SIGNAL_PUBLIC_DOMAIN: ${SIGNAL_PUBLIC_DOMAIN:-}
+    # The host's PUBLIC address only: Tailscale Serve already listens on :443
+    # of the tailnet address, so a wildcard bind would collide with it.
     ports:
-      - "80:80"
-      - "443:443"
+      - "${SIGNAL_PUBLIC_BIND:-0.0.0.0}:80:80"
+      - "${SIGNAL_PUBLIC_BIND:-0.0.0.0}:443:443"
     volumes:
       - type: bind
         source: ./caddy/Caddyfile

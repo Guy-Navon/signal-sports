@@ -75,6 +75,9 @@ preflight() {
   if public_enabled; then
     # The public front door (#652) needs its name and a cert dir it can write.
     [ -n "${SIGNAL_PUBLIC_DOMAIN:-}" ] || die "COMPOSE_PROFILES has \"public\" but SIGNAL_PUBLIC_DOMAIN is unset"
+    # A wildcard bind collides with Tailscale Serve's :443 on the tailnet address.
+    [ -n "${SIGNAL_PUBLIC_BIND:-}" ] && [ "$SIGNAL_PUBLIC_BIND" != 0.0.0.0 ] \
+      || die "COMPOSE_PROFILES has \"public\": set SIGNAL_PUBLIC_BIND to the host's public IPv4"
     local caddy_dir=${SIGNAL_CADDY_DATA_DIR:-$SIGNAL_DEPLOY_DIR/caddy-data}
     [ "$(stat -c %u "$caddy_dir" 2> /dev/null)" = "10002" ] \
       || die "$caddy_dir must exist, owned by uid 10002 (caddy)"

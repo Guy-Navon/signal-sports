@@ -55,6 +55,10 @@ web_leaks=$(docker run --rm --entrypoint sh "$WEB_IMAGE" -c \
 [ -z "$web_leaks" ] && pass "web image serves no .env, source map or node_modules" || fail "web image leaks: $web_leaks"
 docker run --rm --entrypoint test "$BACKEND_IMAGE" -s /app/PIP_FREEZE.txt \
   && pass "backend records its installed set (PIP_FREEZE.txt)" || fail "PIP_FREEZE.txt missing"
+docker run --rm --entrypoint test "$WEB_IMAGE" -s /usr/share/signal-demo/demo.html \
+  && pass "web image carries the demo bundle outside nginx's root (#636)" || fail "demo bundle missing"
+[ -z "$(docker run --rm --entrypoint sh "$WEB_IMAGE" -c 'ls /usr/share/nginx/html/demo.html 2> /dev/null')" ] \
+  && pass "nginx does not serve the demo page" || fail "demo.html is under nginx's root"
 
 # ── An empty, hosted-mode stack ──────────────────────────────────────────────
 mkdir -p "$WORK/data"

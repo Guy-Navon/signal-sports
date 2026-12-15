@@ -760,7 +760,9 @@ A static copy of the live feed of profile `guy` on Firebase Hosting (project
 above: nothing on the PC is exposed, there is no API, signup or login, and the private beta (#200)
 is unaffected. **Status: live. Public statistics, static box scores and upcoming games were
 deployed and verified on desktop and mobile on 2026-11-16 at the owner's request.
-The hourly `SignalSportsDemoPublish` task is enabled on the owner's workstation.**
+Since the cutover (#269, 2026-12-15) the corpus lives on the host, so the demo is published from
+the host (#636, `signal-demo.timer`, hourly). The PC task `SignalSportsDemoPublish` is disabled and
+must stay so: the PC's frozen copy would publish an old feed.**
 
 The general results stream is limited to the last 72 hours, matching the product.
 The separate `team_games` cards show up to four latest finals per followed team,
@@ -786,23 +788,34 @@ main bundle, so a renamed string fails the check instead of silently weakening i
 | `backend/scripts/export_demo_snapshot.py` (feed logic in `app/ops/demo_snapshot.py`) | Loads `backend/.env` like the API (`override=False`), opens SQLite read-only (`mode=ro`, `query_only`, consistent read transactions), builds guy's feed and personalized final/scheduled games plus available details through the same product handlers, without recording usage or calling providers. Keeps explicit public-field allowlists and stages all three files before replacement, meta last. Exit 0 written; 1 failed; 3 empty feed (previous snapshot retained) |
 | `frontend/demo.html`, `frontend/src/demo/`, `frontend/vite.demo.config.js` | The demo entry. `npm run build:demo` → `frontend/dist-demo/`; `npm run preview:demo` serves it on 127.0.0.1:4174 (open `/demo.html`) |
 | `firebase.json`, `.firebaserc` | Hosting from `frontend/dist-demo`, every path rewritten to `/demo.html`, `no-cache` on `demo-data/**`, HTML, `/` and every extensionless path (they are served the rewritten page), immutable `assets/**`, a CSP limited to the site's own origin |
-| `scripts/demo-publish.ps1` | From the primary checkout: build when `dist-demo` is missing or `-Build` is given, export into `dist-demo/demo-data/`, then `firebase deploy --only hosting --project signal-sports-demo --non-interactive`. It uses the files and existing build in that checkout; it does not fetch, merge or automatically switch to main. An export failure or an empty feed skips the deploy. Logs to `backend/data/demo-publish.log`. `-NoDeploy` and `-Db <path>` exist for checks |
+| `frontend/Dockerfile` | The web image also runs `npm run build:demo` and `npm run check:demo-bundle` and ships `dist-demo` at `/usr/share/signal-demo`, **outside nginx's root** (the app never serves it). `deploy/smoke-test.sh` checks both. So the published page always matches the deployed release |
+| `deploy/demo-publish.sh` (`--validate` uploads nothing) | Root on the host, hourly via `deploy/systemd/signal-demo.{service,timer}` (installed by `bootstrap.sh`, not enabled). 1) export in a one-off backend container of the pinned release into `$SIGNAL_DATA_DIR/demo-export`; exit 3 (empty feed) and any failure skip the upload; 2) copy the bundle out of the pinned web image; 3) upload. Skips quietly (exit 0) while another ops script holds the ops lock. Logs to the journal (`journalctl -u signal-demo`) |
+| `deploy/firebase_publish.py` | The upload: Firebase Hosting REST API (v1beta1), the steps `firebase deploy --only hosting` takes: a version whose headers/rewrites are translated from `firebase.json` (anything it cannot translate is refused, not dropped), `populateFiles` by the sha256 of each gzipped file, upload of only the missing hashes, finalize, then release. A failure abandons the version; the site keeps its previous release. Standard library + `openssl` for the service-account JWT; the key (`/etc/signal/firebase-demo.json`, root 0600) never enters a container |
+| `scripts/demo-publish.ps1` | **Retired on the PC (rollback only).** From the primary checkout: build when `dist-demo` is missing or `-Build` is given, export into `dist-demo/demo-data/`, then `firebase deploy --only hosting --project signal-sports-demo --non-interactive`. It uses the files and existing build in that checkout; it does not fetch, merge or automatically switch to main. An export failure or an empty feed skips the deploy. Logs to `backend/data/demo-publish.log`. `-NoDeploy` and `-Db <path>` exist for checks |
 | `scripts/demo-schedule.ps1` | Registers (or `-Unregister`, `-Status`) the hourly task `SignalSportsDemoPublish` for the current user: hidden window, runs only while that user is logged on, no stored password, no overlapping runs |
 
-**Owner steps after merge** (from the main checkout, after `git pull`):
+**Owner steps on the host (#636).** Once, in the Google Cloud console of the `signal-sports-demo`
+project: IAM & Admin → Service Accounts → create `demo-publisher`, grant **Firebase Hosting
+Admin** only, then Keys → Add key → JSON. Copy the file to the host over the admin path and
+delete the local copy:
 
-Prerequisites, once, as the same Windows user the scheduled task runs as (the task uses that
-user's PATH and Firebase login): the Firebase CLI installed with `npm install -g firebase-tools`,
-`firebase login` done, and the `signal-sports-demo` Firebase project existing. The CLI install and
-the login are already done on the owner's PC; without them the run logs `firebase CLI not found` or
-fails on auth.
-
-```powershell
-cd frontend; npm ci; cd ..
-powershell -File scripts\demo-publish.ps1 -Build     # first deploy; check the log and the site
-powershell -File scripts\demo-schedule.ps1           # hourly from then on
-powershell -File scripts\demo-schedule.ps1 -Status
+```bash
+scp -i ~/.ssh/signal_admin signal-sports-demo-*.json ubuntu@<tailscale name>:/tmp/firebase-demo.json
+# on the host
+sudo install -m 0600 -o root -g root /tmp/firebase-demo.json /etc/signal/firebase-demo.json && rm /tmp/firebase-demo.json
+sudo bash /root/signal-src/deploy/host/bootstrap.sh --admin-user ubuntu   # after git pull: installs the script, units, firebase.json
+sudo /opt/signal/deploy/demo-publish.sh --validate                         # export + checks, uploads nothing
+sudo systemctl start signal-demo.service && journalctl -u signal-demo -n 20  # first real publish
+sudo systemctl enable --now signal-demo.timer
 ```
+
+The web image must be a release built after #636 (`/usr/share/signal-demo`); an older one fails
+step 2 with that message. To stop publishing: `sudo systemctl disable --now signal-demo.timer`;
+the site keeps its last snapshot.
+
+**PC (retired).** `scripts/demo-publish.ps1` and `scripts/demo-schedule.ps1` stay for a rollback
+to the PC (§12) only. They used the PC's Firebase CLI login (`npm install -g firebase-tools`,
+`firebase login`).
 
 **Freshness.** The banner shows when the pipeline last completed a cycle
 (`last_successful_cycle_at`, else the export time) and turns into a warning after 3 hours. The demo

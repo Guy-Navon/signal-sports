@@ -1,5 +1,10 @@
 # Signal Sports - publish the public read-only demo (#458) (Windows PowerShell 5.1).
 #
+# RETIRED since the cutover to the host (#269, 2026-12-15): the host publishes
+# hourly (deploy/demo-publish.sh, #636). Do not run this or re-enable the task
+# while the host is live: the PC's corpus is a frozen copy and would publish an
+# old feed. Kept only for a rollback to the PC (docs/DEPLOYMENT.md §12, §17).
+#
 #   powershell -File scripts\demo-publish.ps1              # export + deploy
 #   powershell -File scripts\demo-publish.ps1 -Build       # rebuild the demo bundle first
 #   powershell -File scripts\demo-publish.ps1 -NoDeploy    # export only (check the files)

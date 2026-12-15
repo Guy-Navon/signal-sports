@@ -12,10 +12,16 @@ COPY . .
 # Read at build time by Vite. Same-origin API: no VITE_API_BASE_URL.
 ENV VITE_DATA_MODE=backend
 RUN npm run build
+# The public read-only demo (#636): built from the same sources and guarded the
+# same way as in CI (no API client, no write paths). Shipped OUTSIDE nginx's
+# root, so the app never serves it; deploy/demo-publish.sh copies it out of the
+# deployed image and uploads it to Firebase Hosting.
+RUN env -u VITE_DATA_MODE npm run build:demo && npm run check:demo-bundle
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
+COPY --from=build /src/dist-demo /usr/share/signal-demo
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="signal-web" \
       org.opencontainers.image.source="https://github.com/Guy-Navon/signal-sports" \

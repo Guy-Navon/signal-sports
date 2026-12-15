@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: ShellCheck
-        run: shellcheck -S warning deploy/host/bootstrap.sh deploy/host/verify-host.sh deploy/host/set-secret.sh
+        run: shellcheck -S warning deploy/host/bootstrap.sh deploy/host/verify-host.sh deploy/host/set-secret.sh deploy/demo-publish.sh
       - name: Bootstrap (first run)
         run: |
           ssh-keygen -q -t ed25519 -N '' -C ci-deploy -f "$RUNNER_TEMP/deploy_key"
@@ -58,6 +58,11 @@ jobs:
           sudo bash deploy/host/verify-host.sh --admin-user signaladmin
           # Phase 1 keeps the provider's initial access: no sshd drop-in yet.
           test ! -e /etc/ssh/sshd_config.d/10-signal.conf
+          # The demo publisher (#636): script, hosting config and units installed, timer not enabled.
+          test -x /opt/signal/deploy/demo-publish.sh
+          cmp firebase.json /opt/signal/deploy/firebase.json
+          test -f /etc/systemd/system/signal-demo.service
+          [ "$(systemctl is-enabled signal-demo.timer 2> /dev/null || true)" = disabled ]
       - name: Refuses --lock-ssh while Tailscale is not up
         run: |
           # shellcheck disable=SC2086

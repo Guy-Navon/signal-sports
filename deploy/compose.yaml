@@ -71,7 +71,10 @@ services:
       retries: 3
     # uvicorn drains in-flight requests on SIGTERM; requests are short.
     stop_grace_period: 30s
-    mem_limit: 768m
+    # 1.5 GB: an admin feed load also builds the whole debug feed (~15 MB JSON,
+    # #436) and pinned 768 MB at its ceiling on the first phone check
+    # (2026-12-15), stalling every request. The 4 GB host has room.
+    mem_limit: 1536m
     oom_score_adj: -500
 
   worker:

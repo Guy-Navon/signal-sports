@@ -24,7 +24,7 @@ container, `gh issue list` ([DEPLOYMENT.md](DEPLOYMENT.md) §18).
 | API + web | **Running on the host** (containers `api`, `web`); nginx serves the SPA and proxies `/api` on 127.0.0.1:8080, fronted by Tailscale Serve (HTTPS, tailnet only). Phone check passed 2026-12-15 (after #640 stream+gzip, #641 api memory 1.5 GB, #642/#436 debug feed on demand) |
 | Public demo | **Live**, published **from the host** hourly (`signal-demo.timer`, #636/#637; first publish 2026-12-15 03:24Z). The PC task `SignalSportsDemoPublish` is disabled and must stay so ([DEPLOYMENT.md](DEPLOYMENT.md) §17) |
 | Backups | Pre-deploy verified copies on the host only. **No off-host backup yet**: B2 bucket exists, a writeFiles-only key and a classic age recipient are pending (#639, #266). Rollback point: the PC's frozen cutover snapshot (`backend/data/cutover/final_20261215T013242Z.db`) |
-| Email | `MAIL_BACKEND=smtp` on the host but **no SMTP server configured**: password-reset and verification mail is not sent (#333). Signup is closed (`AUTH_SIGNUP_ENABLED=false`); Google sign-in is configured for the tailnet origin, pending the redirect URI in the Google console |
+| Email | `MAIL_BACKEND=smtp` on the host but **no SMTP server configured**: password-reset and verification mail is not sent (#333). Signup is closed (`AUTH_SIGNUP_ENABLED=false`); Google sign-in is configured for the tailnet origin, and its redirect URI is registered in the Google console (owner, 2026-12-15); real-browser QA is #335 |
 | Consumer UI | Milestone 15 "Signal UI" on `main` (PR #551); team mark on story rows (colours + jersey, #592, #600) |
 | LLM | `CLASSIFICATION_PROVIDER=openai_compat`, Groq `openai/gpt-oss-20b` since 2026-10-25, an interim choice ([qa/LLM_BAKEOFF_2026-10-25.md](qa/LLM_BAKEOFF_2026-10-25.md)); #262 open. The first cycle after a long stop hits Groq 429s (Sport5 rows fall back to rules) |
 | Sources | Walla, Israel Hayom, Ynet, Sport5 (override on; Google News sitemaps since 2026-11-30, #603), ONE (override on since 2026-11-01). English sources off |
@@ -348,8 +348,8 @@ reviewed, backed-up correction scripts. Skills: `signal-real-data-qa`, `signal-q
   needs **#639** (owner: B2 writeFiles-only key through the master key, classic age recipient)
   → #266 backup + restore drill; #634 dead-man alert (#268 provisioning closed 2026-12-15);
   #262 hosted-model evaluation, #270 dev snapshots, #200 abuse gate, #319, #333 SMTP,
-  #335 Google QA. Owner step outside GitHub: add the tailnet redirect URI to the Google OAuth
-  client.
+  #335 Google QA (the tailnet redirect URI is registered in the Google OAuth client, owner
+  2026-12-15).
 - **M17 One story, one card:** #508, #584, #608, #627–#631 (missed duplicates; week scan in the
   milestone's evidence).
 - **Feed quality:** #619 handball misclassification; #583 census gate red.

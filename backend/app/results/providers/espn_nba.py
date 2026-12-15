@@ -25,7 +25,9 @@ from app.results.providers.base import DetailOutcome, FetchOutcome
 from app.results.team_resolver import resolve_team
 
 logger = logging.getLogger(__name__)
-_BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
+# site.web.api.espn.com serves the same v2 site API (same event ids) as
+# site.api.espn.com, which answers 403 to the hosted VPS (#635, 2026-12-15).
+_BASE = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba"
 _US = ZoneInfo("America/New_York")
 _RETRYABLE_STATUS = {500, 502, 503, 504}
 _LEADER_STATS = {"PTS": "points", "REB": "rebounds", "AST": "assists"}

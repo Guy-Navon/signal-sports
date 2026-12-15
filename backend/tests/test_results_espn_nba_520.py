@@ -428,3 +428,19 @@ def test_sync_in_isolated_db_never_refetches_stored_detail(make_provider, monkey
             assert session.scalar(select(func.count()).select_from(GameResultRow)) == 1
     finally:
         engine.dispose()
+
+
+def test_scoreboard_and_summary_use_the_web_api_host_reachable_from_the_server(make_provider):
+    # #635: from the hosted VPS, site.api.espn.com answers 403 to every call
+    # (a datacenter block); site.web.api.espn.com serves the same v2 API and
+    # the same event ids, and answers 200 from the host (checked 2026-12-15).
+    hosts = set()
+
+    def handler(request):
+        hosts.add((request.url.host, request.url.path.rsplit("/", 1)[1]))
+        return reply(request)
+
+    provider = make_provider(handler)
+    game = final_game(provider)
+    provider.fetch_details([game])
+    assert hosts == {("site.web.api.espn.com", "scoreboard"), ("site.web.api.espn.com", "summary")}

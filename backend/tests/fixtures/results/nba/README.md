@@ -6,7 +6,7 @@ ESPN NBA responses saved on 2026-11-15, supplied with issue #520's brief.
 - `espn_summary_<id>_<teams>.json`: NBA `summary?event=<id>`. Retains only
   `boxscore`, `gameInfo` and `header`, with links/images/branding removed.
 
-Base URL: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/`.
+Base URL: `https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/`.
 Tests only read these files and use `httpx.MockTransport`; no network requests.
 
 The Portland/Sacramento payload has Deni Avdija at 34 points, 11-13 FG,

@@ -654,7 +654,9 @@ roll back to the default provider's stored rows; no rows are deleted.
 
 **Source and dates.** ESPN's public, unofficial and undocumented endpoints need
 no key. Scoreboards use
-`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=YYYYMMDD`.
+`https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=YYYYMMDD`.
+The `site.web.api` host is deliberate: `site.api.espn.com` (same API, same event ids) answers
+403 to the hosted VPS's datacenter address (#635, 2026-12-15).
 There is one request per date from `RESULTS_ESPN_DAYS_BACK` (default 1, at most
 14) days before today through `RESULTS_ESPN_DAYS_AHEAD` (default 3, at most 7)
 days after today, inclusive. Today is the **America/New_York** calendar date,
@@ -672,7 +674,7 @@ never array order. The existing competition-scoped resolver knows the NBA team
 display names; an unresolved name remains the source name with a null team id.
 
 **Detail.** One
-`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=<id>`
+`https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=<id>`
 request per final candidate. Source player ids and English names are kept;
 `MIN` becomes decimal minutes, and `stats` retains label-keyed strings (including
 `FG="11-13"`, `FT="9-9"`, `+/-="+11"`) plus integer `points`, `rebounds`,

@@ -923,7 +923,7 @@ name belongs in git.
 | What | Where / how |
 |---|---|
 | Containers ("pods") | 3, one Compose project: `web`, `api`, `worker` (`db` = Postgres groundwork, never started). All read-only root FS, `no-new-privileges`, all capabilities dropped, non-root, `restart: unless-stopped` |
-| Release | `ssh deploy@<host> validate|deploy|rollback|status <sha>` (§10); digests pinned in `/opt/signal/deploy/.env`; history in `deploy/releases.log`; each deploy takes a verified local DB copy to `data/backups/` first |
+| Release | Demo first: `ssh deploy@<host> stage <sha>` → the owner checks the demo → `deploy <sha>` (refused unless staged); also `validate`, `unstage`, `rollback`, `status` (§10). The staged release is pinned in `/opt/signal/deploy/staging.env` (absent = the demo follows production); digests pinned in `/opt/signal/deploy/.env`; history in `deploy/releases.log`; each deploy takes a verified local DB copy to `data/backups/` first |
 | Host scripts | `/opt/signal/deploy` = the repo's `deploy/` + `firebase.json`, refreshed by re-running `bootstrap.sh` from `/root/signal-src` after `git pull` (a locked host stays locked) |
 | Settings | `/etc/signal/prod.env` (app; secrets set on the host only), `backup.env`, `firebase-demo.json` |
 | Data | `/srv/signal/prod/data`: the corpus, `backups/` (pre-deploy copies), `demo-export/`, `pre-restore-*` (the empty staging DB moved aside at cutover) |

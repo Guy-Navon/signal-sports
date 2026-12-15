@@ -24,5 +24,16 @@ delivery or production deployment.
 - When a dependency lands, retarget the next PR to current main and verify that
   its diff and checks still represent only its intended change.
 
+## Releasing to production (since 2026-12-15)
+
+Production is the hosted VPS. **Demo first, then production** (owner rule, enforced by the
+deploy script): after the merge, publish the images (`publish-images.yml` on `main`), then
+`ssh deploy@<host> stage <sha>` puts the release on the public demo only (GET-only staging).
+Tell the owner it is on the demo and wait for the owner's OK; only then `ssh deploy@<host> deploy <sha>`
+(refused unless staged). Never deploy without the owner having seen it on the demo; `unstage`
+abandons a release. Changes under `deploy/` also need the host's scripts refreshed (re-run
+`bootstrap.sh` from `/root/signal-src` after `git pull`). Details:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §10, §18.
+
 Results/demo delivery history and the initial feature stack are documented in
 [docs/archive/FEATURE_DELIVERY_2026-11-16.md](docs/archive/FEATURE_DELIVERY_2026-11-16.md).

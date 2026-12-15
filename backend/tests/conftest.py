@@ -17,6 +17,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_dir}/test.db"
 #   session-scoped TestClient lifespan (PR 13).
 # - Auth env: tests must not inherit a developer's backend/.env auth settings.
 os.environ["CLASSIFICATION_PROVIDER"] = "disabled"
+# Owner approval of signups (#653) defaults ON in code; the suite pins it off
+# so signup journeys behave as before. test_signup_approval enables it.
+os.environ["AUTH_SIGNUP_APPROVAL_REQUIRED"] = "false"
 # Hermetic behavior flags (M7-4, #150): tests must never inherit the
 # developer's real backend/.env (app.main._load_dotenv runs at import with
 # override=False, so anything unset HERE leaks from there). The production

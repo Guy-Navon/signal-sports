@@ -44,6 +44,30 @@ def signup_allowed_for(email: str) -> bool:
     return email.strip().lower() in allowed_signup_emails()
 
 
+def signup_approval_required() -> bool:
+    """AUTH_SIGNUP_APPROVAL_REQUIRED (#653): a self-service signup that open
+    signup admitted starts *pending* and can use nothing until an admin
+    approves it. Default true (safe). Closed signup never creates a pending
+    account: the allowlist is the owner's approval given in advance."""
+    return os.environ.get("AUTH_SIGNUP_APPROVAL_REQUIRED", "true").strip().lower() not in {
+        "0", "false", "no", "off",
+    }
+
+
+def initial_approval_status(email: str) -> str | None:
+    """approval_status for a NEW self-service account: "pending" when it was
+    admitted only because signup is open and approval is required; None
+    (approved) for allowlisted addresses or when approval is off."""
+    from app.services import auth_service
+    from app.services.email_verification import allowed_signup_emails
+
+    if not signup_approval_required():
+        return None
+    if email.strip().lower() in allowed_signup_emails():
+        return None
+    return auth_service.APPROVAL_PENDING if signup_enabled() else None
+
+
 def validate_auth_startup_config() -> None:
     if allow_insecure_auth_bypass() and settings.auth_cookie_secure:
         raise RuntimeError(
@@ -75,12 +99,38 @@ def get_current_user(
     return get_session_user(session, _cookie_token(request))
 
 
+def _deny_unapproved(user: UserRow | None) -> None:
+    """#653: a pending or rejected account is signed in but may use nothing
+    beyond the auth surface and its own account deletion (require_account)."""
+    from app.services import auth_service
+
+    if user is not None and not auth_service.is_approved(user):
+        detail = (
+            "approval_rejected"
+            if user.approval_status == auth_service.APPROVAL_REJECTED
+            else "approval_pending"
+        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def require_account(current_user: UserRow | None = Depends(get_current_user)) -> UserRow:
+    """Signed in, approved or not (#653). Only for what a pending account must
+    still be able to do: delete itself."""
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+    return current_user
+
+
 def require_user(current_user: UserRow | None = Depends(get_current_user)) -> UserRow:
     if current_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
         )
+    _deny_unapproved(current_user)
     return current_user
 
 
@@ -112,6 +162,7 @@ def require_session(
     honors ALLOW_INSECURE_AUTH_BYPASS - the bypass restores the pre-auth open
     behavior on this surface only.
     """
+    _deny_unapproved(current_user)
     if allow_insecure_auth_bypass():
         return current_user
     if current_user is None:

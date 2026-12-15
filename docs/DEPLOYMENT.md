@@ -638,7 +638,7 @@ exactly these:
 |---|---|---|
 | `CSRF_ALLOWED_ORIGINS` | `https://<machine>.<tailnet>.ts.net` | the exact origin the phone uses |
 | `APP_PUBLIC_URL` | the same origin | links in emails, if mail is ever enabled |
-| `AUTH_SIGNUP_ENABLED` | `false` | accounts are created by the owner, see below |
+| `AUTH_SIGNUP_ENABLED` | `false` | accounts are created by the owner, see below. Opening it is safe only with `AUTH_SIGNUP_APPROVAL_REQUIRED=true` (hosted refuses otherwise): every new account then waits for the owner on the console screen `/signups` (#653); public access itself is #652 |
 | `MAIL_BACKEND` | `smtp` with empty settings | no mailer until #333. Signup stays closed; password reset is unavailable, and the owner resets with `set_user_password.py` |
 | `CLASSIFICATION_PROVIDER` … | the `openai_compat` block from the PC (comments in the template) | the approved interim LLM; the key is `[O]` |
 | `RESULTS_SYNC_ENABLED` | `true` (worker only) | as on the PC; `RESULTS_RECENT_DAYS` stays unset/0 (#351) |

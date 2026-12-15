@@ -84,10 +84,14 @@ ME = {
     "PUT /api/me/interests",
     "POST /api/me/interests/complete",
     "POST /api/me/password",
-    "DELETE /api/me/account",
-    "POST /api/me/account/delete/google/start",
     "POST /api/me/google/link",
     "DELETE /api/me/google",
+}
+
+# Signed in, approved or not (#653): a pending account may still delete itself.
+ME_ACCOUNT = {
+    "DELETE /api/me/account",
+    "POST /api/me/account/delete/google/start",
 }
 
 SESSION = {
@@ -135,6 +139,10 @@ ADMIN = {
     "POST /api/translations/backfill",
     "GET /api/classify/status",
     "POST /api/classify/backfill",
+    # Owner approval of signups (#653).
+    "GET /api/admin/signups",
+    "POST /api/admin/signups/{user_id}/approve",
+    "POST /api/admin/signups/{user_id}/reject",
 }
 
 # Admin gate PLUS an internal environment gate (deliberate double gate).
@@ -144,7 +152,7 @@ ADMIN_ENV = {
 }
 
 INVENTORY = {}
-for _keys, _cls in ((PUBLIC, "public"), (AUTH_SURFACE, "auth"), (ME, "me"),
+for _keys, _cls in ((PUBLIC, "public"), (AUTH_SURFACE, "auth"), (ME, "me"), (ME_ACCOUNT, "me_account"),
                     (SESSION, "session"), (ADMIN, "admin"), (ADMIN_ENV, "admin+env")):
     for _k in _keys:
         INVENTORY[_k] = _cls
@@ -167,6 +175,7 @@ _SECURITY_CALLS = (
     security_deps.require_admin,
     security_deps.require_session,
     security_deps.require_user,
+    security_deps.require_account,
 )
 
 
@@ -257,6 +266,7 @@ _EXPECTED_DEP = {
     "public": set(),
     "auth": set(),
     "me": {"require_user"},
+    "me_account": {"require_account"},
     "session": {"require_session"},
     "admin": {"require_admin"},
     "admin+env": {"require_admin"},
@@ -315,7 +325,7 @@ def test_attached_security_dependency_matches_declared_class(client, _applicatio
 def _gated_routes(_application):
     return [
         (key, deps) for key, deps in _registered_routes_checked(_application)
-        if INVENTORY[key] in ("me", "session", "admin", "admin+env")
+        if INVENTORY[key] in ("me", "me_account", "session", "admin", "admin+env")
     ]
 
 
@@ -337,11 +347,40 @@ def test_role_user_matrix_on_every_gated_route(user_client, _application):
         response = user_client.request(method, _fill(path), json={})
         if cls in ("admin", "admin+env"):
             ok = response.status_code == 403
-        else:  # me / session: past the gate; domain statuses acceptable
+        else:  # me / me_account / session: past the gate; domain statuses acceptable
             ok = response.status_code not in (401, 403)
         if not ok:
             failures.append(f"{key} [{cls}]: {response.status_code}")
     assert failures == [], "\n".join(failures)
+
+
+def test_pending_and_rejected_accounts_denied_everywhere_but_self_deletion(
+    user_client, _application
+):
+    """#653: an account awaiting approval (or rejected) holds a real session
+    but every gated route answers 403, except deleting the account itself."""
+    from app.services import auth_service
+
+    for status in (auth_service.APPROVAL_PENDING, auth_service.APPROVAL_REJECTED):
+        with SessionLocal() as session:
+            row = session.get(UserRow, user_client.identity_user_id)
+            row.approval_status = status
+            session.commit()
+        failures = []
+        for key, _route in _gated_routes(_application):
+            method, path = key.split(" ", 1)
+            cls = INVENTORY[key]
+            response = user_client.request(method, _fill(path), json={})
+            if cls == "me_account":
+                ok = response.status_code not in (401, 403)
+            elif cls in ("admin", "admin+env"):
+                ok = response.status_code == 403
+            else:
+                ok = response.status_code == 403 and f"approval_{status}" in response.text
+            if not ok:
+                failures.append(f"{status} {key} [{cls}]: {response.status_code}")
+        assert failures == [], "\n".join(failures)
+        assert user_client.get("/api/auth/session").json()["user"]["approval_status"] == status
 
 
 def test_admin_passes_gate_on_every_admin_route(admin_client, _application, monkeypatch):

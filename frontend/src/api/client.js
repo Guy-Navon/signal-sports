@@ -274,6 +274,17 @@ export function isIngestionBusyError(err) {
 
 /** Auth shell (User Platform PR 3, issue #51). Cookies ride same-origin
  * fetch automatically — no header or token work. */
+// ── Owner approval of new accounts (#653), admin only ───────────────────────
+
+export function getAdminSignups(status = "pending") {
+  return apiFetch(`/api/admin/signups?status=${encodeURIComponent(status)}`);
+}
+
+export function decideSignup(userId, approve) {
+  const action = approve ? "approve" : "reject";
+  return apiFetch(`/api/admin/signups/${encodeURIComponent(userId)}/${action}`, { method: "POST" });
+}
+
 export function getAuthSession() {
   return apiFetch("/api/auth/session");
 }

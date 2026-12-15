@@ -213,6 +213,61 @@ def verify_dummy_password(password: str) -> None:
         pass
 
 
+# ── Owner approval of self-service signups (#653) ────────────────────────────
+# NULL approval_status = approved (legacy, admin-created, allowlisted). Only a
+# self-service signup that open signup admitted starts "pending".
+APPROVAL_PENDING = "pending"
+APPROVAL_REJECTED = "rejected"
+APPROVAL_APPROVED = "approved"
+
+
+class SignupDecisionError(Exception):
+    """A signup decision the owner cannot take (unknown user, not in the queue)."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def is_approved(user: UserRow) -> bool:
+    return user.approval_status in (None, APPROVAL_APPROVED)
+
+
+def list_signups(session: Session, statuses: tuple[str, ...]) -> list[UserRow]:
+    """Accounts that went through the approval queue, newest first."""
+    return list(session.execute(
+        select(UserRow)
+        .where(UserRow.approval_status.in_(statuses))
+        .order_by(UserRow.created_at.desc())
+    ).scalars())
+
+
+def decide_signup(session: Session, *, user_id: str, approve: bool, admin: Optional[UserRow]) -> UserRow:
+    """Approve or reject one queued signup. Only accounts that entered the
+    queue (approval_status not NULL) and hold role=user can be decided, so this
+    can never lock out an admin, a demo fixture or a pre-gate account. A
+    rejected account's sessions end; an approval can be reversed and back."""
+    user = session.get(UserRow, user_id)
+    if user is None:
+        raise SignupDecisionError("not_found")
+    if user.role != "user" or user.approval_status is None:
+        raise SignupDecisionError("not_in_queue")
+    user.approval_status = APPROVAL_APPROVED if approve else APPROVAL_REJECTED
+    user.approval_decided_at = iso(utc_now())
+    user.approval_decided_by = admin.id if isinstance(admin, UserRow) else None
+    if not approve:
+        session.query(AuthSessionRow).filter(AuthSessionRow.user_id == user.id).delete(
+            synchronize_session=False)
+    session.commit()
+    session.refresh(user)
+    logger.warning(
+        "SIGNUP DECISION: %s user %r (%s) by admin %r",
+        user.approval_status, user.id, user.email,
+        admin.id if isinstance(admin, UserRow) else None,
+    )
+    return user
+
+
 def generate_user_id() -> str:
     # ULID-compatible shape: 48-bit timestamp + 80 random bits in Crockford base32.
     alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -257,6 +312,7 @@ def public_user_payload(user: UserRow) -> dict:
         "interests_completed_at": user.interests_completed_at,
         "last_login_at": user.last_login_at,
         "email_verified_at": user.email_verified_at,
+        "approval_status": user.approval_status,
     }
 
 
@@ -275,6 +331,7 @@ def new_user_rows(
     display_name: Optional[str] = None,
     onboarding_completed_at: Optional[datetime] = None,
     email_verified_method: Optional[str] = None,
+    approval_status: Optional[str] = None,
 ) -> tuple[UserRow, ProfileRow]:
     """Build (not persist) a user and its empty profile, so callers that must
     commit the account together with other changes share one transaction."""
@@ -291,6 +348,7 @@ def new_user_rows(
         last_login_at=None,
         email_verified_at=iso(now) if email_verified_method else None,
         email_verified_method=email_verified_method,
+        approval_status=approval_status,
     )
     profile_name = display_name or normalized.split("@", 1)[0] or "User"
     return user, empty_profile_row(user_id, profile_name)

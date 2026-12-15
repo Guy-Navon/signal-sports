@@ -173,6 +173,23 @@ They are separate tables; identity concerns never enter `profiles`.
   proves ownership. `GET /api/auth/session` carries `signup_enabled` and
   `signup_by_invitation` (closed + a non-empty allowlist), so the login page hides its signup
   link and `/signup` shows "ההרשמה סגורה", or the form marked invitation-only.
+- **Owner approval (#653)**: `AUTH_SIGNUP_APPROVAL_REQUIRED` (default `true`). An account
+  that **open** signup created (password after the emailed link, or Google, including the
+  third-party link) starts with `users.approval_status = "pending"`; allowlisted addresses,
+  closed signup, admin-created accounts (`create_user.py`, the env bootstrap) and every row
+  older than the gate stay `NULL` (= approved). A pending or `"rejected"` account signs in
+  normally, but `require_user` and `require_session` answer **403** `approval_pending` /
+  `approval_rejected`; only `DELETE /api/me/account` and its Google confirmation
+  (`require_account`) still work, so it can delete itself. The session bootstrap carries
+  `user.approval_status`; the UI routes a waiting account to `/pending` and stops product
+  fetches. The admin decides on the console screen **בקשות הצטרפות** (`/signups`;
+  `GET /api/admin/signups?status=pending|rejected|all`,
+  `POST /api/admin/signups/{id}/approve|reject`) or with `backend/scripts/approve_user.py`
+  (lists the queue; dry run by default). Only queued `role=user` accounts can be decided
+  (409 otherwise), so an admin, a demo fixture or a pre-gate account cannot be locked out
+  there. Rejecting ends the account's sessions; a rejected account can be approved later.
+  The suite pins the flag off (`tests/conftest.py`); `tests/test_signup_approval.py` and
+  the pending row of `tests/test_authz_inventory.py` cover it.
 - **Deployment mode (#265)**: `DEPLOY_ENV` (`app/core/deploy_mode.py`), checked by the API
   lifespan and the worker before the DB is opened. Unset/`local` checks nothing on a scratch
   or copy DB; on the real corpus it refuses `CLASSIFICATION_PROVIDER=fake`,
@@ -180,7 +197,8 @@ They are separate tables; identity concerns never enter `profiles`.
   `ALLOW_DEV_RESET`/`ALLOW_CORPUS_DB_RESET`. `ALLOW_UNSAFE_LOCAL_CORPUS=true` turns those local
   refusals into warnings for a deliberate one-off. `hosted` refuses `ALLOW_DEV_RESET`,
   `ALLOW_CORPUS_DB_RESET`, `ALLOW_INSECURE_AUTH_BYPASS`, `ALLOW_UNSAFE_LOCAL_CORPUS` and
-  `CLASSIFICATION_PROVIDER=fake`, refuses `AUTH_COOKIE_SECURE` not true unless every
+  `CLASSIFICATION_PROVIDER=fake`, refuses open signup with `AUTH_SIGNUP_APPROVAL_REQUIRED=false`
+  (#653), refuses `AUTH_COOKIE_SECURE` not true unless every
   `CSRF_ALLOWED_ORIGINS` entry is loopback (rehearsals; then a warning), and warns on signup
   open, `CSRF_ALLOWED_ORIGINS` unset and retention on. `dev` refuses Telegram (the flag or
   either secret) and any production DB (the canonical corpus filename, or a path under
@@ -661,6 +679,10 @@ bodies. Later auth work (email verification, Google sign-in, password reset) is 
 the changelog below.
 
 ## Changelog
+
+- 2026-12-15 — #653: owner approval of self-service signups. Open signup creates a
+  *pending* account that can use nothing until an admin approves it (console `/signups`,
+  `approve_user.py`); hosted refuses open signup without the gate. Allowlist unchanged.
 
 - 2026-11-06 — #200 (partial): signup attempts are limited before the account lookup (3 per
   address per hour now covers existing accounts; a new total of 100 per 5 minutes); `email` is

@@ -15,6 +15,7 @@ import Results from '@/pages/Results';
 import Account from '@/pages/Account';
 import Login from '@/pages/Login';
 import Onboarding from '@/pages/Onboarding';
+import PendingApproval from '@/pages/PendingApproval';
 import Signup from '@/pages/Signup';
 import VerifyEmail from '@/pages/VerifyEmail';
 import ForgotPassword from '@/pages/ForgotPassword';
@@ -28,6 +29,7 @@ import './index.css';
 const Sources = lazy(() => import('@/pages/Sources'));
 const Debug = lazy(() => import('@/pages/Debug'));
 const LlmQa = lazy(() => import('@/pages/LlmQa'));
+const Signups = lazy(() => import('@/pages/Signups'));
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -52,6 +54,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 {/* Welcome (PR 4, #52): a full-canvas product moment outside
                     the shells, inside the session guard. */}
                 <Route path="welcome" element={<Onboarding />} />
+                <Route path="pending" element={<PendingApproval />} />
                 <Route element={<AppShell area="product" />}>
                   <Route index element={<Feed />} />
                   <Route path="preferences/:tab?" element={<Preferences />} />
@@ -67,6 +70,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     <Route path="sources" element={<LazyBoundary><Sources /></LazyBoundary>} />
                     <Route path="debug" element={<LazyBoundary><Debug /></LazyBoundary>} />
                     <Route path="llm-qa" element={<LazyBoundary><LlmQa /></LazyBoundary>} />
+                    <Route path="signups" element={<LazyBoundary><Signups /></LazyBoundary>} />
                   </Route>
                 </Route>
               </Route>

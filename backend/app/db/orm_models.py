@@ -89,6 +89,13 @@ class UserRow(Base):
     # Method: "link" (emailed link + password) | "google_authoritative".
     email_verified_at = Column(String, nullable=True)
     email_verified_method = Column(String, nullable=True)
+    # Owner approval of self-service signups (#653) — soft-migrated. NULL means
+    # approved: every account created before the gate existed, admin-created
+    # and allowlisted accounts. "pending" | "rejected" accounts may sign in but
+    # use nothing (security_deps.require_user / require_session answer 403).
+    approval_status = Column(String, nullable=True)
+    approval_decided_at = Column(String, nullable=True)
+    approval_decided_by = Column(String, nullable=True)
 
     sessions = relationship(
         "AuthSessionRow",

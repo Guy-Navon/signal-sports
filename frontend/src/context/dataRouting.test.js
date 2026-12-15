@@ -135,3 +135,13 @@ describe("canEnterOpsShell (#54 review MEDIUM)", () => {
     expect(canEnterOpsShell(ENFORCED_ADMIN)).toBe(true);
   });
 });
+
+describe("backendFetchesBlocked — owner approval (#653)", () => {
+  const base = { isBackendMode: true, authStatus: "ready", authEnforced: true };
+  it.each(["pending", "rejected"])("blocks a %s account", (status) => {
+    expect(backendFetchesBlocked({ ...base, user: { id: "u", approval_status: status } })).toBe(true);
+  });
+  it.each([null, "approved", undefined])("lets an approved account fetch (%s)", (status) => {
+    expect(backendFetchesBlocked({ ...base, user: { id: "u", approval_status: status } })).toBe(false);
+  });
+});

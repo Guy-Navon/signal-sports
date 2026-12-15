@@ -33,6 +33,13 @@ export function deriveAuthView(dataMode, bootstrap) {
   };
 }
 
+// Owner approval (#653): a self-service account that waits for the owner
+// ("pending") or was turned down ("rejected") is signed in but may use
+// nothing; the backend answers 403 everywhere and the UI shows /pending.
+export function awaitingApproval(user) {
+  return user?.approval_status === "pending" || user?.approval_status === "rejected";
+}
+
 // Should the router send this visitor to /login?
 export function requiresLoginRedirect(view) {
   return view.mode === "enforced" && !view.user;

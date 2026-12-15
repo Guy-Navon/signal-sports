@@ -154,7 +154,20 @@ def _hosted_checks() -> tuple[list[str], list[str]]:
         message = "AUTH_COOKIE_SECURE is not true; the session cookie can travel over plain HTTP"
         (warnings if _only_loopback_origins() else errors).append(message)
     if os.environ.get("AUTH_SIGNUP_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}:
-        warnings.append("AUTH_SIGNUP_ENABLED is not false; anyone who reaches the app can create an account")
+        # Read inline like AUTH_SIGNUP_ENABLED above: importing security_deps
+        # here would import the database module (and bind its engine) before
+        # the app does. Same parse as security_deps.signup_approval_required.
+        approval = os.environ.get("AUTH_SIGNUP_APPROVAL_REQUIRED", "true").strip().lower()
+        if approval not in {"0", "false", "no", "off"}:
+            warnings.append(
+                "AUTH_SIGNUP_ENABLED is not false; anyone who reaches the app can create an "
+                "account, which waits for an admin's approval (#653)")
+        else:
+            # Open signup with no approval gate hands the product to anyone
+            # who reaches the app (#653).
+            errors.append(
+                "AUTH_SIGNUP_ENABLED is not false and AUTH_SIGNUP_APPROVAL_REQUIRED=false; "
+                "new accounts would be active without the owner's approval")
     if not os.environ.get("CSRF_ALLOWED_ORIGINS", "").strip():
         warnings.append("CSRF_ALLOWED_ORIGINS is unset; only the localhost defaults are accepted")
     if _truthy("RETENTION_CLEANUP_ENABLED"):

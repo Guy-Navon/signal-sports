@@ -26,12 +26,14 @@ Local adaptation of obra/superpowers `systematic-debugging`; provenance in [UPST
 `GET /api/ingest/runs` (fetched / inserted / skipped / failed + errors per source),
 `GET /api/ingest/source-health`, `GET /api/notifications/events`, and an article's
 `classification_trace` via `GET /api/debug/feed/{user_id}`. Runtime state lives outside code:
-`powershell -File scripts\worker.ps1 -Status`, `backend/.env` flags, the `source_overrides` table.
+on the host since 2026-12-15: `ssh deploy@<host> status`, the worker log (`docker compose logs worker`),
+`/etc/signal/prod.env` flags, and the `source_overrides` table read through a one-off read-only
+container (docs/DEPLOYMENT.md §18). The PC's `backend/.env` and DB are a development copy.
 
 **Reproduce safely.** pytest is hermetic (conftest points `DATABASE_URL` at a temp file and disables
 the LLM, scheduler, retention and Telegram). For data-dependent bugs, open the corpus read-only
 (`sqlite3` URI `file:...?mode=ro`) or work on a copy (`backend/scripts/make_dev_snapshot.py`).
-Never restart or reconfigure the running PC worker, run ingestion or backfill against the live
+Never restart or reconfigure the live host's worker, run ingestion or backfill against the live
 corpus, send a real Telegram message, or enable retention as a debugging step — ask Guy.
 Remove temporary instrumentation before presenting the change.
 

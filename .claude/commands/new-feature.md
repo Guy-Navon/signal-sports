@@ -52,5 +52,6 @@ instead of a long research transcript. Decide which phase applies:
    git switch main; git pull --ff-only
    ```
 8. Delete `FEATURE_PLAN.md`. Report: PR link, merge commit, checks passed, anything skipped.
-   Merging is not deploying: restarting the worker/API is a separate step
-   (`scripts\worker.ps1 -Status` first).
+   Merging is not deploying. Release = publish the images → `ssh deploy@<host> stage <sha>`
+   (public demo only) → the owner checks the demo → `deploy <sha>` only after the owner's OK
+   (docs/DEPLOYMENT.md §10).

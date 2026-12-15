@@ -1,6 +1,6 @@
 # Signal Sports — Current Project State
 
-**Verified 2026-12-15** against `main` (`a100f57`), the live host (read only) and GitHub issues.
+**Verified 2026-12-15** against `main` (`6ce2496`; the live release is `a100f57`), the live host (read only) and GitHub issues.
 **Since 2026-12-15 everything runs on the hosted VPS, not on the owner's PC** (cutover #269).
 This is the cold-start orientation for an agent or human with no conversation history. It states what is true now and points to the contract docs for detail; it
 does not repeat them. Product intent and working rules are in [../CLAUDE.md](../CLAUDE.md); the
@@ -368,7 +368,8 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
 [../frontend/README.md](../frontend/README.md).
 
 - **Live runtime = the host** ([DEPLOYMENT.md](DEPLOYMENT.md) §18). From the PC over Tailscale:
-  `ssh -i ~/.ssh/signal_deploy deploy@<host> status` (also `validate|deploy|rollback <sha>`);
+  `ssh -i ~/.ssh/signal_deploy deploy@<host> status` (also `validate|stage|deploy <sha>`,
+  `unstage`, `rollback`);
   admin shell `ssh -i ~/.ssh/signal_admin ubuntu@<host>`. A release: merge → run
   `publish-images.yml` on `main` → `stage <sha>` → the owner checks the demo → `deploy <sha>`
   ([DEPLOYMENT.md](DEPLOYMENT.md) §10).

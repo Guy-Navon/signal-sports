@@ -249,6 +249,7 @@ Proceed to signal-pr-merge only when existing task scope authorizes it.
 
 Never bypass protections or hooks, force-push main, delete
 backend/data/signal_sports.db, or enable retention as housekeeping.
-Do not deploy, restart, or reconfigure the running PC worker incidentally.
+Do not stage, deploy, restart or reconfigure the live host incidentally (production runs on
+the VPS since 2026-12-15; releases go demo first, then production: docs/DEPLOYMENT.md §10).
 This skill governs PR opening; signal-pr-merge governs the final merge decision.
 

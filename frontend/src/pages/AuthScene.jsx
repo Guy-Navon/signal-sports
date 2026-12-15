@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
 import SignalWordmark from "@/components/signal-ui/SignalWordmark";
 import { GroundProvider, useGround } from "@/components/signal-ui/useGround";
 import "./account-auth.css";
@@ -12,7 +13,8 @@ export default function AuthScene(props) {
 }
 
 function AuthSceneContent({ kicker = null, title, children }) {
-  const { ground } = useGround();
+  const { ground, setGround } = useGround();
+  const dark = ground === "dark";
   return (
     <div dir="rtl" className="signal-ui sg-auth-scene" data-ground={ground}>
       <div className="sg-auth-scene__bar" aria-hidden="true" />
@@ -20,6 +22,18 @@ function AuthSceneContent({ kicker = null, title, children }) {
         <Link to="/" aria-label="סיגנל, לפיד" className="sg-auth-scene__brand">
           <SignalWordmark />
         </Link>
+        {/* #658: signed-out visitors have no account menu, so the sign-in
+            screens carry their own dark switch. It writes the shell's ground
+            key; the account menu keeps the full white/soft/dark choice. */}
+        <button
+          type="button"
+          className="sg-auth-ground"
+          aria-label="מצב כהה"
+          aria-pressed={dark}
+          onClick={() => setGround(dark ? "light" : "dark")}
+        >
+          {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+        </button>
       </header>
       <main className="sg-auth-scene__column">
         <header className="sg-auth-scene__heading">

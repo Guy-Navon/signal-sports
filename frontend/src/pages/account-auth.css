@@ -7,12 +7,30 @@
 }
 .sg-auth-scene__bar { block-size: 8px; background: var(--sg-top); }
 .sg-auth-scene__masthead {
+  position: relative;
   display: flex;
   justify-content: center;
   padding-block: 48px 36px;
   padding-inline: 16px;
 }
 .sg-auth-scene__brand { color: var(--sg-ink); font-size: 44px; text-decoration: none; }
+/* #658: dark switch in the masthead's start corner (right in RTL). */
+.signal-ui .sg-auth-ground {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sg-dim);
+  cursor: pointer;
+}
+.signal-ui .sg-auth-ground:hover { background: var(--sg-tint); color: var(--sg-ink); }
 .sg-auth-scene__column {
   max-inline-size: 380px;
   margin-inline: auto;

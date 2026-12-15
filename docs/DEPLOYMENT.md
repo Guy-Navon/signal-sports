@@ -991,7 +991,9 @@ approves them (#653, `AUTH_SIGNUP_APPROVAL_REQUIRED=true`, enforced by `deploy_m
 3. `/etc/signal/prod.env`: `CSRF_ALLOWED_ORIGINS=<tailnet origin>,https://<public name>` and
    `GOOGLE_OAUTH_REDIRECT_URI=<tailnet callback>,https://<public name>/api/auth/google/callback`.
 4. `/opt/signal/deploy/.env`: `SIGNAL_PUBLIC_DOMAIN=<public name>`,
-   `SIGNAL_CADDY_DATA_DIR=/srv/signal/caddy`, `COMPOSE_PROFILES=worker,public`.
+   `SIGNAL_PUBLIC_BIND=<host public IPv4>` (never `0.0.0.0`: Tailscale Serve already listens on
+   `:443` of the tailnet address and the wildcard bind fails), `SIGNAL_CADDY_DATA_DIR=/srv/signal/caddy`,
+   `COMPOSE_PROFILES=worker,public`.
 5. After `git pull` in `/root/signal-src`: `sudo bash deploy/host/bootstrap.sh --admin-user ubuntu --public-web`
    (creates `/srv/signal/caddy`, opens 80/443 in ufw).
 6. Release as usual (`stage <sha>` → owner checks → `deploy <sha>`); the deploy starts caddy,

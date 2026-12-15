@@ -40,3 +40,11 @@ def test_caddy_never_shares_a_network_with_the_api():
     assert "networks: [edge]" in caddy
     api = re.search(r"\n  api:\n(.*?)\n\n", COMPOSE, re.S).group(1)
     assert "edge" not in api
+
+
+def test_caddy_binds_the_public_address_not_every_address():
+    # Tailscale Serve listens on :443 of the tailnet address; 0.0.0.0:443 fails.
+    caddy = re.search(r"\n  caddy:\n(.*?)\n\n", COMPOSE, re.S).group(1)
+    assert '"${SIGNAL_PUBLIC_BIND:-0.0.0.0}:443:443"' in caddy
+    deploy = (ROOT / "deploy" / "signal-deploy.sh").read_text(encoding="utf-8")
+    assert "set SIGNAL_PUBLIC_BIND" in deploy

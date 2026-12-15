@@ -776,6 +776,13 @@ console (owner); the hosted-model evaluation (#262); dev snapshots (#270).
 
 ## 17. Public read-only demo (#458)
 
+**Role (owner decision, 2026-12-15): the demo is the staging view, GET-only.** It shows guy's
+feed and results from the live data for anything that reads. It never sends a POST and has no
+write path (the bundle guard enforces it). For fresh data on request, publish now on the host:
+`sudo systemctl start signal-demo.service` (prod ingests every 5 minutes, so no extra cycle is
+needed). Testing writes will need either an extension of the demo or a separate environment,
+decided when that need comes. There is no separate staging host.
+
 A static copy of the live feed of profile `guy` on Firebase Hosting (project
 `signal-sports-demo`, `https://signal-sports-demo.web.app`). It is separate from the hosted stack
 above: nothing on the PC is exposed, there is no API, signup or login, and the private beta (#200)

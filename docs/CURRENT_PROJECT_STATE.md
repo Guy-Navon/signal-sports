@@ -378,6 +378,10 @@ Setup and commands: [../CLAUDE.md](../CLAUDE.md) §Commands, [../backend/README.
   `docker compose run --rm -T --no-deps api python …` with `sqlite3` `mode=ro`.
 - **The PC's worker is retired:** `scripts\worker.ps1` must not start it (one writer). Its local
   corpus is the frozen cutover copy.
+- **Environments (owner decision, 2026-12-15):** production = the host. The public demo is the
+  GET-only staging view (publish on request, [DEPLOYMENT.md](DEPLOYMENT.md) §17). Development =
+  the PC on a copy of the corpus, refreshed from a host backup **on the owner's request** (no
+  scheduled dev snapshots for now, #270). Dev and prod share the API keys at the current scale.
 - **Preview a branch locally:** `scripts\preview.ps1 -Worktree <path>` copies the PC's (frozen)
   corpus into the worktree and starts an isolated API (:8010) and web app (:5180) with
   `DEPLOY_ENV=dev`, no scheduler, no LLM, and provider calls answering 503.

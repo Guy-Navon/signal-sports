@@ -127,6 +127,10 @@ function AppStateProvider({ children, localDemo }) {
   const [backendProfiles, setBackendProfiles] = useState([]);
   const [backendFeedItems, setBackendFeedItems] = useState([]);
   const [backendDebugItems, setBackendDebugItems] = useState([]);
+  // The debug feed (~15 MB on the real corpus) is fetched only while a surface
+  // that shows it (the Debug page) is mounted, never with every feed load (#436).
+  const [debugFeedWanted, setDebugFeedWanted] = useState(false);
+  const [debugLoading, setDebugLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
   // The product feed request itself failed (D5) — distinct from other API errors.
@@ -168,8 +172,7 @@ function AppStateProvider({ children, localDemo }) {
   // ── Load feeds whenever identity or refresh tick changes ────────────────────
   // Product feed: the view-as target ({user_id}) for admins (local/bypass
   // behave the same way), the session identity (/api/me/feed) for non-admin
-  // consumer sessions. QA debug feed: view-as identity, fetched only when
-  // this client may touch the admin surface (bypass/local, or admin).
+  // consumer sessions.
   useEffect(() => {
     if (!isBackendMode || fetchesBlocked) return;
     let cancelled = false;
@@ -178,15 +181,11 @@ function AppStateProvider({ children, localDemo }) {
     const productFeedPromise = consumerSession && !adminViewAs
       ? getMeFeed()
       : getFeed(activeProfileId);
-    const debugFeedPromise = qaSurfaceAllowed
-      ? getDebugFeed(activeProfileId)
-      : Promise.resolve([]);
-    Promise.all([productFeedPromise, debugFeedPromise])
-      .then(([feedRaw, debugRaw]) => {
+    productFeedPromise
+      .then((feedRaw) => {
         if (cancelled) return;
         setFeedLoadFailed(false);
         setBackendFeedItems(feedRaw.map(normalizeScoredArticleFromApi));
-        setBackendDebugItems(debugRaw.map(normalizeScoredArticleFromApi));
       })
       .catch(err => {
         if (cancelled) return;
@@ -198,7 +197,30 @@ function AppStateProvider({ children, localDemo }) {
       });
     return () => { cancelled = true; };
   }, [isBackendMode, fetchesBlocked, consumerSession, consumerUserId,
-      qaSurfaceAllowed, adminViewAs, activeProfileId, feedRefreshTick]);
+      adminViewAs, activeProfileId, feedRefreshTick]);
+
+  // ── QA debug feed: view-as identity, only while a surface wants it and only
+  // when this client may touch the admin surface (bypass/local, or admin). ──
+  useEffect(() => {
+    if (!isBackendMode || fetchesBlocked || !qaSurfaceAllowed || !debugFeedWanted) {
+      setBackendDebugItems([]);
+      return;
+    }
+    let cancelled = false;
+    setDebugLoading(true);
+    getDebugFeed(activeProfileId)
+      .then((debugRaw) => {
+        if (!cancelled) setBackendDebugItems(debugRaw.map(normalizeScoredArticleFromApi));
+      })
+      .catch((err) => {
+        if (!cancelled) setApiError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setDebugLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [isBackendMode, fetchesBlocked, qaSurfaceAllowed, debugFeedWanted,
+      activeProfileId, feedRefreshTick]);
 
   // ── Load personalized results (backend mode) ────────────────────────────────
   // Consumer sessions use the session identity (/api/me/results); admin view-as
@@ -434,6 +456,8 @@ function AppStateProvider({ children, localDemo }) {
     // Feed
     feedItems,
     debugItems,
+    debugLoading,
+    setDebugFeedWanted,
 
     // Results (issue #178)
     resultsGames: resultsData.games,

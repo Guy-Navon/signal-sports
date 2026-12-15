@@ -3,10 +3,12 @@ import { act, create } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
 import Debug from "./Debug";
 
-const state = vi.hoisted(() => ({ isBackendMode: false, demoLoads: 0 }));
+const state = vi.hoisted(() => ({ isBackendMode: false, demoLoads: 0, wanted: /** @type {boolean[]} */ ([]) }));
 vi.mock("@/context/AppContext", () => ({
   useApp: () => ({
     debugItems: [],
+    debugLoading: false,
+    setDebugFeedWanted: (/** @type {boolean} */ wanted) => { state.wanted.push(wanted); },
     activeProfile: { displayName: "Guy" },
     activeProfileId: "guy",
     isBackendMode: state.isBackendMode,
@@ -59,4 +61,14 @@ it("local mode shows the legend and the demo table, without the line", async () 
   expect(textOf()).toContain("טבלת ההדגמה");
   expect(textOf()).not.toContain(DEMO_ONLY);
   expect(state.demoLoads).toBe(1);
+});
+
+it("asks for the debug feed while open and releases it when closed (#436)", async () => {
+  state.wanted = [];
+  state.isBackendMode = true;
+  await act(async () => { renderer = create(<Debug />); });
+  expect(state.wanted).toEqual([true]);
+  act(() => renderer.unmount());
+  renderer = null;
+  expect(state.wanted).toEqual([true, false]);
 });

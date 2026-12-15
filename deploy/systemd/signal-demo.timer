@@ -1,0 +1,12 @@
+# Hourly, like the PC task it replaces. Not Persistent: a missed hour is not worth
+# a catch-up run at boot; the next hour publishes.
+[Unit]
+Description=Signal Sports public demo publish (hourly)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

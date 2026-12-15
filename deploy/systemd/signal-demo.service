@@ -1,0 +1,17 @@
+# Signal Sports — publish the public read-only demo (deploy/demo-publish.sh, #636).
+# Installed by deploy/host/bootstrap.sh, NOT enabled: the owner enables the timer
+# once /etc/signal/firebase-demo.json is in place (docs/DEPLOYMENT.md §17).
+[Unit]
+Description=Signal Sports public demo publish (export, upload to Firebase Hosting)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+Environment=SIGNAL_DEPLOY_DIR=/opt/signal/deploy
+ExecStart=/opt/signal/deploy/demo-publish.sh
+# 3 = the feed is empty: nothing published, the site keeps its last snapshot.
+SuccessExitStatus=3
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=15min

@@ -9,6 +9,8 @@
 #   bash /root/signal-src/deploy/host/bootstrap.sh --admin-user <name>
 #
 # Idempotent: run it again after `git pull` to refresh /opt/signal/deploy.
+# On a host already locked by --lock-ssh, a plain re-run keeps it locked
+# (public port 22 stays closed).
 # It installs NO secret and never overwrites an existing file in /etc/signal.
 # It never starts the app, never enables a timer and never runs `tailscale up`.
 #
@@ -42,6 +44,7 @@ SWAP_MB=1024
 SKIP_TAILSCALE=0
 SKIP_FIREWALL=0
 LOCK_SSH=0
+ALREADY_LOCKED=0
 DOCKER_GPG_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 
 log() { printf '[bootstrap] %s\n' "$*"; }
@@ -153,6 +156,8 @@ tar -C "$SRC_DEPLOY" --exclude='__pycache__' --exclude='.env' --exclude='*.pyc' 
 chown -R root:root /opt/signal/deploy
 chmod -R go-w /opt/signal/deploy
 chmod 0755 /opt/signal/deploy/*.sh /opt/signal/deploy/host/*.sh
+# The demo's hosting config (#636): firebase.json lives at the repo root.
+install -m 0644 -o root -g root "$SRC_DEPLOY/../firebase.json" /opt/signal/deploy/firebase.json
 if [ ! -f /opt/signal/deploy/.env ]; then
   sed "s#ghcr.io/OWNER#ghcr.io/${IMAGE_OWNER}#g" "$SRC_DEPLOY/.env.example" > /opt/signal/deploy/.env
   chmod 0644 /opt/signal/deploy/.env
@@ -220,10 +225,11 @@ unrestricted=$(grep -c -v -e '^restrict,command="/usr/local/sbin/signal-deploy-s
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 0600 /home/deploy/.ssh/authorized_keys
 
-# ── 6. systemd units for backups (installed, NOT enabled) ───────────────────
+# ── 6. systemd units for backups and the demo (installed, NOT enabled) ─────
 log "6/9 systemd units (not enabled)"
 units_changed=0
-for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer; do
+for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer \
+         signal-demo.service signal-demo.timer; do
   install_if_changed "$SRC_DEPLOY/systemd/$u" "/etc/systemd/system/$u" 0644 && units_changed=1
 done
 [ "$units_changed" -eq 0 ] || systemctl daemon-reload
@@ -279,6 +285,11 @@ SSHD
     log "sshd: key-only login, root login off"
   fi
   rm -f "$sshd_tmp"
+elif [ -f /etc/ssh/sshd_config.d/10-signal.conf ]; then
+  # Already locked by an earlier --lock-ssh: a plain re-run (e.g. to refresh
+  # /opt/signal/deploy after git pull) must not reopen anything (#636).
+  ALREADY_LOCKED=1
+  log "8/9 sshd already locked (keys only); left as is"
 else
   log "8/9 sshd unchanged: password login stays on until --lock-ssh"
 fi
@@ -290,7 +301,7 @@ if [ "$SKIP_FIREWALL" -eq 0 ]; then
   ufw default allow outgoing > /dev/null
   ufw allow in on tailscale0 comment 'tailnet only' > /dev/null
   ufw allow 41641/udp comment 'tailscale direct (WireGuard)' > /dev/null
-  if [ "$LOCK_SSH" -eq 1 ]; then
+  if [ "$LOCK_SSH" -eq 1 ] || [ "$ALREADY_LOCKED" -eq 1 ]; then
     ufw delete allow 22/tcp > /dev/null 2>&1 || true
     log "public SSH closed: reach the host as $ADMIN_USER over Tailscale (provider console is the fallback)"
   else

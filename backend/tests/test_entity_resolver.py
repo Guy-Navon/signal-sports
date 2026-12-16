@@ -203,7 +203,9 @@ class TestNbaCoverageExpansion:
     def test_miami_heat_requires_full_form(self):
         # Bare "מיאמי" must NOT be an alias (Inter Miami football coverage);
         # bare "היט" must not be one either (substring of "להיט").
-        assert resolve_entities("מסי כיכב במדי מיאמי", sport_context="football").resolved == []
+        # Messi himself resolves since #661; no Miami club may.
+        messi_miami = resolve_entities("מסי כיכב במדי מיאמי", sport_context="football")
+        assert [e.id for e in messi_miami.resolved] == ["player:lionel_messi"]
         assert resolve_entities("הלהיט החדש של הקיץ").resolved == []
         heat = resolve_entities("מיאמי היט ניצחו בפלורידה", sport_context="basketball")
         assert [e.legacy_name for e in heat.resolved] == ["Miami Heat"]

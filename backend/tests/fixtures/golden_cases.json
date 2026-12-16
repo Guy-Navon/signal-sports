@@ -237,8 +237,12 @@
    "pinned": {
     "sport": "football",
     "league": null,
-    "entities": [],
-    "entity_ids": [],
+    "entities": [
+     "Anan Khalaili"
+    ],
+    "entity_ids": [
+     "player:anan_khalaili"
+    ],
     "event_type": "negotiation",
     "event_certainty": "probable",
     "importance": "medium",
@@ -259,7 +263,7 @@
    "case": "C5walla",
    "article_id": "rss_8cb0f5b7f65e0e799a65",
    "status": "positive",
-   "fix_owner": "-",
+   "fix_owner": "#661 — Khalaili in the taxonomy: sport proven by the player, no LLM call",
    "source_id": "walla_sport",
    "url": "https://sports.walla.co.il/item/3852033",
    "title": "זה מתקרב: אינטר שיפרה שוב את הצעתה על ענאן חלאילי",
@@ -276,20 +280,24 @@
     "reason": "Inter is negotiating with a player in Italy, likely for a transfer."
    },
    "pinned": {
-    "sport": "unknown",
+    "sport": "football",
     "league": null,
-    "entities": [],
-    "entity_ids": [],
+    "entities": [
+     "Anan Khalaili"
+    ],
+    "entity_ids": [
+     "player:anan_khalaili"
+    ],
     "event_type": "negotiation",
     "event_certainty": "probable",
     "importance": "medium",
     "primary_competition": null,
-    "classified_by": "llm",
+    "classified_by": "rules",
     "guy": "hidden",
     "deni": "hidden"
    },
    "desired": {
-    "sport": "unknown",
+    "sport": "football",
     "event_type": "negotiation",
     "guy": "hidden",
     "deni": "hidden"
@@ -346,8 +354,12 @@
    "pinned": {
     "sport": "football",
     "league": null,
-    "entities": [],
-    "entity_ids": [],
+    "entities": [
+     "Lionel Messi"
+    ],
+    "entity_ids": [
+     "player:lionel_messi"
+    ],
     "event_type": "news",
     "event_certainty": "confirmed",
     "importance": "low",

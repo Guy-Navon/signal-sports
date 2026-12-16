@@ -202,6 +202,16 @@ They are separate tables; identity concerns never enter `profiles`.
   `tests/test_signup_decision_email.py` covers it.
   The suite pins the flag off (`tests/conftest.py`); `tests/test_signup_approval.py` and
   the pending row of `tests/test_authz_inventory.py` cover it.
+- **Users screen (owner, read-only)**: console screen **משתמשים** (`/users`;
+  `GET /api/admin/users`, admin only, public name allowed like `/signups`). One row per
+  account from data already recorded — nothing new is collected: signup date, approval
+  status, sign-in method, onboarding completion, explicit positive follows from
+  `profile_v2` (Hebrew names from the taxonomy; learned/calibration affinities and
+  exclusions are not follows), last login (password or Google), last session ping
+  (`auth_sessions.last_seen_at`, refreshed at most hourly), live sessions, and feed use
+  from `usage_days` (days active in 7/30 Israel days, views in 30). Sorted by latest
+  activity. Filters: active this week, did not finish onboarding, idle 7+ days.
+  `app/services/admin_users.py`; `tests/test_admin_users.py`.
 - **Deployment mode (#265)**: `DEPLOY_ENV` (`app/core/deploy_mode.py`), checked by the API
   lifespan and the worker before the DB is opened. Unset/`local` checks nothing on a scratch
   or copy DB; on the real corpus it refuses `CLASSIFICATION_PROVIDER=fake`,

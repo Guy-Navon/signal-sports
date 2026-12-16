@@ -45,7 +45,7 @@ Disallow: /
 		not path /api/calibration/apply
 		not path /api/calibration/responses/*
 		# Admin product surface (view-as feed, results, learning; signup
-		# approval from the owner's phone). Admin-gated by the app.
+		# approval and the users screen from the owner's phone). Admin-gated by the app.
 		not path /api/profiles
 		not path /api/profiles/*
 		not path /api/feed/*
@@ -55,6 +55,7 @@ Disallow: /
 		not path /api/learning/*
 		not path /api/admin/signups
 		not path /api/admin/signups/*
+		not path /api/admin/users
 	}
 	# Ops inside an otherwise public prefix.
 	@ops path /api/results/sync /api/results/sync/*

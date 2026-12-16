@@ -285,6 +285,12 @@ export function decideSignup(userId, approve) {
   return apiFetch(`/api/admin/signups/${encodeURIComponent(userId)}/${action}`, { method: "POST" });
 }
 
+// ── Owner's read-only users screen, admin only ──────────────────────────────
+
+export function getAdminUsers() {
+  return apiFetch("/api/admin/users");
+}
+
 export function getAuthSession() {
   return apiFetch("/api/auth/session");
 }

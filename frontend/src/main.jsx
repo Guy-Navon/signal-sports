@@ -30,6 +30,7 @@ const Sources = lazy(() => import('@/pages/Sources'));
 const Debug = lazy(() => import('@/pages/Debug'));
 const LlmQa = lazy(() => import('@/pages/LlmQa'));
 const Signups = lazy(() => import('@/pages/Signups'));
+const Users = lazy(() => import('@/pages/Users'));
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -71,6 +72,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     <Route path="debug" element={<LazyBoundary><Debug /></LazyBoundary>} />
                     <Route path="llm-qa" element={<LazyBoundary><LlmQa /></LazyBoundary>} />
                     <Route path="signups" element={<LazyBoundary><Signups /></LazyBoundary>} />
+                    <Route path="users" element={<LazyBoundary><Users /></LazyBoundary>} />
                   </Route>
                 </Route>
               </Route>

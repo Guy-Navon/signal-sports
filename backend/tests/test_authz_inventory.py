@@ -143,6 +143,8 @@ ADMIN = {
     "GET /api/admin/signups",
     "POST /api/admin/signups/{user_id}/approve",
     "POST /api/admin/signups/{user_id}/reject",
+    # Owner's read-only users screen.
+    "GET /api/admin/users",
 }
 
 # Admin gate PLUS an internal environment gate (deliberate double gate).

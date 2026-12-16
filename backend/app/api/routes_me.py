@@ -15,7 +15,7 @@ Contract (docs/USER_PLATFORM.md, authorization boundary):
 """
 
 import logging
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import HTTPException, Request, Response
 
@@ -52,7 +52,7 @@ from app.models.feedback import FeedbackEvent, FeedbackRequest
 from app.models.profile import UserProfile
 from app.models.scoring import ScoredArticle
 from app.repositories import usage_repository
-from app.services import auth_service
+from app.services import analytics, auth_service
 from app.services import interests_service
 from app.results import chosen_players
 
@@ -150,7 +150,10 @@ def me_put_profile(
 ):
     # Delegation enforces payload.user_id == session identity (422 on any
     # mismatch) — a /me PUT can never rename or write another user's profile.
-    return put_profile(user_id=user.id, payload=payload, session=session, acting_admin=None)
+    before = analytics.follow_snapshot(session, user.id)
+    result = put_profile(user_id=user.id, payload=payload, session=session, acting_admin=None)
+    analytics.record_follow_change(session, user.id, before, via="profile")
+    return result
 
 
 # ── Feed ──────────────────────────────────────────────────────────────────────
@@ -212,6 +215,8 @@ def me_replace_results_players(payload: chosen_players.PlayerSelection,
                                user: UserRow = Depends(require_user),
                                session: Session = Depends(get_session)):
     chosen_players.replace_choices(session, user.id, payload)
+    analytics.record_server_event(session, user.id, "results_players_changed",
+                                  {"players": payload.entity_ids[:50]})
     return chosen_players.document(session, user.id)
 
 
@@ -316,12 +321,14 @@ def me_put_interests(
     explicit deltas, negative explicit levels, overrides and mutes all
     survive (docs/INTERESTS.md). Declaring interests stamps the stage
     complete (idempotent)."""
+    before = analytics.follow_snapshot(session, user.id)
     profile = get_profile(user_id=user.id, session=session)
     try:
         profile = interests_service.replace_managed_interests(session, profile, payload)
     except interests_service.InterestsValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     interests_service.complete_interests(session, user)
+    analytics.record_follow_change(session, user.id, before, via="interests")
     return interests_service.interests_document(profile, completed=True)
 
 
@@ -412,11 +419,13 @@ def me_calibration_apply(
     """Apply calibration to the session user's profile AND stamp
     ``onboarding_completed_at`` (once, if not already set) — applying
     calibration completes onboarding per the state machine."""
+    before = analytics.follow_snapshot(session, user.id)
     response = apply_calibration(
         payload=CalibrationApplyRequest(user_id=user.id, ratings=payload.ratings),
         session=session,
         acting_admin=None,
     )
+    analytics.record_follow_change(session, user.id, before, via="calibration")
     auth_service.complete_onboarding(session, user)
     return response
 
@@ -609,3 +618,32 @@ def me_google_unlink(
     session.delete(identity)
     session.commit()
     return {"ok": True}
+
+
+# ── Owner analytics (#673) ───────────────────────────────────────────────────
+
+class AnalyticsBatch(BaseModel):
+    session_id: str = Field(max_length=64)
+    # Shapes are checked per event in app.services.analytics; a bad event is
+    # dropped there, never a 422 for the whole batch.
+    events: List[Any] = Field(max_length=analytics.MAX_BATCH)
+
+
+@router.post("/analytics/events", status_code=204)
+def me_analytics_events(
+    payload: AnalyticsBatch,
+    request: Request,
+    user: UserRow = Depends(require_user),
+    session: Session = Depends(get_session),
+):
+    """Reader app usage events for the owner's dashboard (docs/ANALYTICS.md).
+    A measurement: it never fails the app (errors are logged, 204 regardless)."""
+    try:
+        analytics.record_batch(
+            session, user_id=user.id, session_id=payload.session_id, events=payload.events,
+            user_agent=request.headers.get("user-agent"),
+        )
+    except Exception:
+        session.rollback()
+        logging.getLogger(__name__).warning("analytics batch dropped for %s", user.id, exc_info=True)
+    return Response(status_code=204)

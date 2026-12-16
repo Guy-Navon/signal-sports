@@ -212,6 +212,9 @@ They are separate tables; identity concerns never enter `profiles`.
   from `usage_days` (days active in 7/30 Israel days, views in 30). Sorted by latest
   activity. Filters: active this week, did not finish onboarding, idle 7+ days.
   `app/services/admin_users.py`; `tests/test_admin_users.py`.
+- **Owner analytics (#673)**: per-reader usage measurement (visits, screens, card
+  impressions and opens, active time, device) for the owner's dashboard; readers are told by
+  a line at sign-in/sign-up and `/privacy`. Contract: [ANALYTICS.md](ANALYTICS.md).
 - **Deployment mode (#265)**: `DEPLOY_ENV` (`app/core/deploy_mode.py`), checked by the API
   lifespan and the worker before the DB is opened. Unset/`local` checks nothing on a scratch
   or copy DB; on the real corpus it refuses `CLASSIFICATION_PROVIDER=fake`,

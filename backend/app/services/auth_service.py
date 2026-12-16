@@ -543,12 +543,15 @@ def _delete_cascade(session: Session, uid: str) -> None:
     → users. FK cascades exist too; the explicit deletes are belt-and-braces
     under SQLite pragma configurations."""
     from app.db.orm_models import (
+        AnalyticsEventRow,
+        AnalyticsSessionRow,
         CalibrationResponseRow,
         FeedbackRow,
         OAuthPendingRow,
         PasswordResetTokenRow,
         ProfileRow,
         ReauthGrantRow,
+        UsageDayRow,
         UserIdentityRow,
     )
 
@@ -558,6 +561,9 @@ def _delete_cascade(session: Session, uid: str) -> None:
         CalibrationResponseRow.user_id == uid).delete(synchronize_session=False)
     session.query(ProfileRow).filter(ProfileRow.user_id == uid).delete(
         synchronize_session=False)
+    # Usage measurements (#250, #673) go with the account.
+    for model in (UsageDayRow, AnalyticsEventRow, AnalyticsSessionRow):
+        session.query(model).filter(model.user_id == uid).delete(synchronize_session=False)
     for model in (PasswordResetTokenRow, ReauthGrantRow, OAuthPendingRow, UserIdentityRow,
                   AuthSessionRow):
         session.query(model).filter(model.user_id == uid).delete(synchronize_session=False)

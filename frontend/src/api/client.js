@@ -388,6 +388,17 @@ export function submitMeFeedback(articleId, action) {
   });
 }
 
+// Owner analytics (#673, docs/ANALYTICS.md): a batch of reader usage events.
+// keepalive lets the last batch leave while the page is being hidden.
+export function postAnalyticsEvents(body, { keepalive = false } = {}) {
+  return apiFetch("/api/me/analytics/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive,
+  });
+}
+
 export function meNeverShow(articleId) {
   return apiFetch("/api/me/never_show", {
     method: "POST",

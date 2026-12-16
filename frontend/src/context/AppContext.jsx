@@ -435,6 +435,8 @@ function AppStateProvider({ children, localDemo }) {
     // activeProfileId is the ops QA view-as identity under enforcement.
     consumerSession,
     qaSurfaceAllowed,
+    // Owner analytics (#673): the reader's own session only, never a view-as.
+    analyticsEnabled: isBackendMode && feedbackUsesSession,
     isLoading,
     apiError,
     feedLoadFailed,

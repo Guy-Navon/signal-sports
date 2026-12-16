@@ -164,6 +164,8 @@ function StoryLink({ story, className = "", linkRef = undefined, children = null
       target="_blank"
       rel="noopener noreferrer"
       className={className}
+      data-aid={story.feedbackId || undefined}
+      data-decision={story.decision || undefined}
       onClick={() => noteArticleOpened(story.feedbackId)}
     >
       {children}
@@ -507,6 +509,8 @@ function MemberLink({ report, className = "sg-members__item", children = null })
       href={report.url}
       target="_blank"
       rel="noopener noreferrer"
+      data-aid={report.articleId || undefined}
+      data-aid-member=""
       onClick={() => noteArticleOpened(report.articleId)}
     >
       {children}

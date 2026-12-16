@@ -72,6 +72,7 @@ ME = {
     "GET /api/me/results/games/{game_id}/detail",
     "POST /api/me/feedback",
     "GET /api/me/feedback",
+    "POST /api/me/analytics/events",
     "GET /api/me/learning",
     "POST /api/me/learning/reset",
     "POST /api/me/never_show",

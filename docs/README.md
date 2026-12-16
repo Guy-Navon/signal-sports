@@ -35,6 +35,7 @@ When a doc disagrees with the code, the code wins and the doc gets fixed (skill
 | [PREFERENCE_MODEL_V2.md](PREFERENCE_MODEL_V2.md) | ProfileV2 and the affinity scorer; profile change log |
 | [INTERESTS.md](INTERESTS.md) | Explicit interest selection (first acquisition layer) |
 | [CALIBRATION_V2.md](CALIBRATION_V2.md) | Synthetic-headline calibration (second layer) |
+| [ANALYTICS.md](ANALYTICS.md) | Owner analytics: what is measured about readers, how, and the owner dashboard |
 | [FEEDBACK_LEARNING.md](FEEDBACK_LEARNING.md) | Learning from feed feedback (third layer) |
 | [FEED_FRESHNESS.md](FEED_FRESHNESS.md) | 36-hour window, timestamp policy, retention and rated-row protection |
 

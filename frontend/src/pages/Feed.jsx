@@ -7,6 +7,7 @@ import { showCalibrateEmptyState } from "@/context/onboardingFlow";
 import FeedFreshness from "@/components/feed/FeedFreshness";
 import { feedBodyState } from "@/components/feed/feedLoadModel";
 import SignalFeedView from "@/components/feed/signal/SignalFeedView";
+import { track } from "@/analytics/tracker";
 import {
   SignalFeedEmpty,
   SignalFeedError,
@@ -34,6 +35,7 @@ export default function Feed() {
   // The same detail reads as the results page.
   const getResultDetail = useCallback((gameId) => {
     if (!isBackendMode) return Promise.reject(new Error("detail unavailable offline"));
+    track("results_game", { props: { game: String(gameId) } });
     return consumerSession && !qaSurfaceAllowed ? getMeResultsGameDetail(gameId) : getResultsGameDetail(activeProfileId, gameId);
   }, [isBackendMode, consumerSession, qaSurfaceAllowed, activeProfileId]);
 
@@ -46,7 +48,9 @@ export default function Feed() {
   );
 
   const toggleFilter = (id) => {
-    setActiveFilters((current) => toggleFilterSet(current, id));
+    const next = toggleFilterSet(activeFilters, id);
+    setActiveFilters(next);
+    track("feed_filter", { props: { filters: [...next] } });
   };
   const resetFilters = () => setActiveFilters(new Set(["all"]));
 

@@ -312,6 +312,42 @@ class UsageDayRow(Base):
     last_view_at = Column(String, nullable=False)
 
 
+class AnalyticsSessionRow(Base):
+    """Owner analytics (#673): one app visit (a tab's life) of a signed-in
+    reader. Device facts are parsed from the User-Agent at creation; the raw
+    header and the IP are never stored. Contract: docs/ANALYTICS.md."""
+    __tablename__ = "analytics_sessions"
+
+    id = Column(String, primary_key=True)              # client-generated, random
+    user_id = Column(String, nullable=False, index=True)
+    started_at = Column(String, nullable=False)        # ISO-8601 UTC
+    last_event_at = Column(String, nullable=False)
+    device = Column(String, nullable=True)             # mobile | tablet | desktop
+    os = Column(String, nullable=True)                 # iOS | Android | Windows | macOS | Linux | other
+    browser = Column(String, nullable=True)
+    standalone = Column(Integer, nullable=False, default=0)  # installed to the home screen
+    screen = Column(String, nullable=True)             # "390x844"
+    referrer = Column(String, nullable=True)           # host only
+    events = Column(Integer, nullable=False, default=0)
+    active_seconds = Column(Integer, nullable=False, default=0)
+    max_position = Column(Integer, nullable=False, default=0)  # deepest feed card seen
+
+
+class AnalyticsEventRow(Base):
+    """Owner analytics (#673): one allow-listed reader action. Client events
+    carry their session; server events (follow changes) have none."""
+    __tablename__ = "analytics_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, nullable=False, index=True)
+    session_id = Column(String, nullable=True, index=True)
+    type = Column(String, nullable=False)
+    created_at = Column(String, nullable=False, index=True)  # ISO-8601 UTC
+    path = Column(String, nullable=True)
+    article_id = Column(String, nullable=True, index=True)
+    props = Column(JSON, nullable=True)
+
+
 class CalibrationResponseRow(Base):
     """Calibration V2 (issue #33): one persisted rating per (user, item).
     Re-rating upserts; dataset_version records which dataset was rated."""

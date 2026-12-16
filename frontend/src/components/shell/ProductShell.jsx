@@ -6,6 +6,7 @@ import { GroundProvider, useGround } from "@/components/signal-ui/useGround";
 import ConnectionStrip from "@/components/shell/ConnectionStrip";
 import { connectionErrorStrip } from "@/components/feed/feedLoadModel";
 import ProductHeader from "@/components/shell/ProductHeader";
+import { useAnalytics } from "@/analytics/useAnalytics";
 import { MastheadSlotContext } from "@/components/shell/MastheadSlot";
 import "@/components/signal-ui/signal-ui.css";
 import "@/components/shell/shell.css";
@@ -20,8 +21,9 @@ export default function ProductShell() {
 
 function ProductShellContent() {
   const { ground } = useGround();
-  const { isBackendMode, isLoading, apiError, refreshFeed } = useApp();
+  const { isBackendMode, isLoading, apiError, refreshFeed, analyticsEnabled } = useApp();
   const location = useLocation();
+  useAnalytics(Boolean(analyticsEnabled), location.pathname);
   const reduce = useReducedMotion();
   // Callback-ref state, so pages re-render with the node once it exists.
   const [slotNode, setSlotNode] = useState(null);

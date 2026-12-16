@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { authPagesRedundant } from "@/context/authView";
 import AuthScene from "@/pages/AuthScene";
 import GoogleSignInButton from "@/pages/GoogleSignInButton";
+import PrivacyNote from "@/pages/PrivacyNote";
 import { googleNoticeMessage } from "@/pages/googleSignIn";
 import ResendVerification from "@/pages/ResendVerification";
 import {
@@ -187,6 +188,8 @@ export default function Signup() {
           <GoogleSignInButton onError={() => setNotice(googleNoticeMessage("unavailable"))} />
         </div>
       )}
+
+      <PrivacyNote />
 
       <p className="mt-6 text-sm sg-auth-muted text-center">
         כבר יש לכם חשבון?{" "}

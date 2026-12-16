@@ -17,6 +17,7 @@ import Login from '@/pages/Login';
 import Onboarding from '@/pages/Onboarding';
 import PendingApproval from '@/pages/PendingApproval';
 import Signup from '@/pages/Signup';
+import Privacy from '@/pages/Privacy';
 import VerifyEmail from '@/pages/VerifyEmail';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
@@ -45,6 +46,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                   (PageNotFound precedent). Redirect away in local/bypass modes. */}
               <Route path="login" element={<Login />} />
               <Route path="signup" element={<Signup />} />
+              <Route path="privacy" element={<Privacy />} />
               <Route path="verify-email" element={<VerifyEmail />} />
               <Route path="forgot-password" element={<ForgotPassword />} />
               <Route path="reset-password" element={<ResetPassword />} />

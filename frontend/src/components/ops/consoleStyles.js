@@ -33,6 +33,7 @@ export function consoleAlert(tone = "warn", className = "") {
   const tones = {
     warn: "text-signal-push bg-signal-push/10 border-signal-push/25",
     error: "text-signal-hidden bg-signal-hidden/10 border-signal-hidden/25",
+    info: "text-text-secondary bg-surface-2 border-border",
   };
   return cn(
     "flex items-start gap-2 text-xs rounded-lg px-3 py-2 border",

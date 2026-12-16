@@ -1,4 +1,4 @@
-"""Outgoing email for account verification (and nothing else).
+"""Outgoing email: account verification and signup decisions (#667).
 
 The smallest integration that works with any transactional provider: stdlib
 SMTP with STARTTLS on port 587 (Hetzner Cloud blocks outbound 25 and 465).

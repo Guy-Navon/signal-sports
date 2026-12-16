@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.security_deps import require_admin
 from app.db.database import get_session
 from app.db.orm_models import ProfileRow, UserIdentityRow, UserRow
-from app.services import auth_service
+from app.services import auth_service, signup_decision_email
 
 router = APIRouter()
 
@@ -28,6 +28,8 @@ class SignupItem(BaseModel):
     # How the address was proven: "google_authoritative" | "link" | None.
     email_verified_method: str | None
     google: bool
+    # Only on a decision (#667): "sent" | "not_sent" | "no_mailer" | "unchanged".
+    notification: str | None = None
 
 
 class SignupList(BaseModel):
@@ -74,10 +76,13 @@ def list_signups(
 
 def _decide(session: Session, user_id: str, approve: bool, admin) -> SignupItem:
     try:
-        user = auth_service.decide_signup(session, user_id=user_id, approve=approve, admin=admin)
+        user, notification = signup_decision_email.decide_and_notify(
+            session, user_id=user_id, approve=approve, admin=admin)
     except auth_service.SignupDecisionError as exc:
         raise HTTPException(status_code=404 if exc.code == "not_found" else 409, detail=exc.code)
-    return _item(session, user)
+    item = _item(session, user)
+    item.notification = notification
+    return item
 
 
 @router.post("/admin/signups/{user_id}/approve", response_model=SignupItem)

@@ -103,6 +103,18 @@ one, signup answers 503; it never skips verification. Nothing has been configure
   With an own domain, add the provider's SPF and DKIM records and a DMARC record
   (`p=none` to start); Gmail requires SPF or DKIM from every sender. The zero-DNS fallback
   is Gmail SMTP with an app password, which ties delivery to a personal mailbox.
+- **Chosen setup (owner, 2026-12-16, #333): Resend, sender on `guynavon.net`.** Resend's
+  SMTP relay: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend`,
+  `SMTP_PASSWORD` = a Resend API key with *Sending access* for that domain only,
+  `MAIL_FROM="Signal Sports <no-reply@guynavon.net>"`,
+  `APP_PUBLIC_URL=https://signal.guynavon.net`. The DNS records Resend lists for the domain
+  (an MX and a TXT for SPF on the `send` subdomain, a DKIM TXT on `resend._domainkey`) go in
+  GoDaddy next to the existing ones, plus `_dmarc` TXT `v=DMARC1; p=none;`. None of them
+  touches the apex A/TXT records that serve guynavon.net or `signal.guynavon.net`.
+  Not in place yet: until it is, verification, password reset and the signup decision
+  emails (#667) are not sent.
+- **What uses it.** The verification link for password signups, and the approval or
+  rejection email for a queued signup (#667, never blocks the decision).
 - **Local testing.** Unset `MAIL_BACKEND` means no mailer (signup answers 503).
   `MAIL_BACKEND=console` is the explicit development opt-in that writes the link to the API
   log. For a real inbox,

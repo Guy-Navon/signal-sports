@@ -39,6 +39,51 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// #658: a signed-out visitor can switch to dark (and back) on the sign-in
+// screens; the choice lands in the shell's storage key so the app follows it.
+describe("auth scene ground toggle", () => {
+  /** @param {string | null} stored */
+  function mountWithStorage(stored) {
+    const store = new Map(stored === null ? [] : [[GROUND_STORAGE_KEY, stored]]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key) => store.get(key) ?? null,
+        setItem: (key, value) => store.set(key, value),
+      },
+    });
+    /** @type {import("react-test-renderer").ReactTestRenderer} */
+    let renderer = /** @type {any} */ (null);
+    act(() => {
+      renderer = create(<MemoryRouter><AuthScene title="התחברות"><p>x</p></AuthScene></MemoryRouter>);
+    });
+    const root = () => renderer.root.find((node) =>
+      typeof node.type === "string" && String(node.props.className ?? "").split(" ").includes("signal-ui"));
+    const toggle = () => renderer.root.find((node) =>
+      node.type === "button" && String(node.props.className ?? "").includes("sg-auth-ground"));
+    return { store, root, toggle, unmount: () => act(() => renderer.unmount()) };
+  }
+
+  it("goes from white to dark and back, and persists each choice", () => {
+    const view = mountWithStorage(null);
+    expect(view.toggle().props["aria-pressed"]).toBe(false);
+    act(() => view.toggle().props.onClick());
+    expect(view.root().props["data-ground"]).toBe("dark");
+    expect(view.toggle().props["aria-pressed"]).toBe(true);
+    expect(view.store.get(GROUND_STORAGE_KEY)).toBe("dark");
+    act(() => view.toggle().props.onClick());
+    expect(view.root().props["data-ground"]).toBe("light");
+    expect(view.store.get(GROUND_STORAGE_KEY)).toBe("light");
+    view.unmount();
+  });
+
+  it("goes from the soft ground to dark", () => {
+    const view = mountWithStorage("soft");
+    act(() => view.toggle().props.onClick());
+    expect(view.root().props["data-ground"]).toBe("dark");
+    view.unmount();
+  });
+});
+
 // #504: the standalone consumer screens (login family, 404, welcome) follow the
 // ground the reader picked in the shell, and stay white when nothing is stored.
 describe("standalone screens follow the chosen ground", () => {

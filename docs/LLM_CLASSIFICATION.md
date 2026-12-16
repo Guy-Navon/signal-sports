@@ -252,6 +252,7 @@ Hebrew sports headlines are often ambiguous in isolation — `"מכבי משחק
 3. Inside `classify()`, `sub_text = subtitle.lower()` is used as a gap-filler only:
    - Fills `sport=unknown` when title provides no sport context
    - Adds missing entity names when title produced empty entities
+   - Adds the subtitle's **clubs** (never its people) when the title names only people and the event is a game result (competition-anchored), so an NBA roundup naming two stars keeps its league reach (#663). Other events keep subtitle clubs out: there a subtitle club is often incidental (golden C1)
    - Fills missing league from subtitle keywords
    - Refines `event_type="news"` to a more specific type when subtitle has better signal
    - **Never overrides an already-resolved sport value from the title**

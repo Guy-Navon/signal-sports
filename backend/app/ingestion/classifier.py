@@ -165,6 +165,20 @@ class ClassificationResult:
 
 # ── Public interface ──────────────────────────────────────────────────────────
 
+def _people_only(entities: list[str]) -> bool:
+    """True when every resolved entity is a person (player, coach, executive)."""
+    kinds = [getattr(entity_by_legacy_name(e), "kind", None) for e in entities]
+    return bool(kinds) and all(k in ("player", "coach", "executive") for k in kinds)
+
+
+def _is_game_result(text: str, sub_text: str, sport: str) -> bool:
+    """The article's event (the same detection classify() runs below) is one the
+    relevance engine anchors to a competition (#663). Imported lazily: the set is
+    owned by the relevance engine, and ingestion must not import scoring at load."""
+    from app.services.relevance_engine import COMPETITION_ANCHORED_EVENTS
+    return detect_article_event(text, sub_text or "", sport).event_type in COMPETITION_ANCHORED_EVENTS
+
+
 def classify(
     title: str,
     source_id: str = "",
@@ -291,6 +305,22 @@ def classify(
                 imply_clubs=False,
             )
             entities = _filter_entities_for_sport(sub_entities, sport)
+        elif _people_only(entities) and _is_game_result(text, sub_text, sport):
+            # #663: a game-result title that names only people (no club) still takes
+            # the subtitle's CLUBS: they are the game's participants, and they tie an
+            # NBA roundup ("32 לדונצ'יץ', 27 ליוקיץ'") to its league, as before those
+            # people were in the taxonomy. Game results only: elsewhere a subtitle club
+            # is often incidental (golden C1: the 76ers courting LeBron). Subtitle
+            # people stay out, as in the gap-fill above.
+            sub_entities = _detect_entities(
+                sub_text, source_id,
+                sport_override=sport if sport in ("basketball", "football") else None,
+                imply_clubs=False,
+            )
+            for name in _filter_entities_for_sport(sub_entities, sport):
+                ent = entity_by_legacy_name(name)
+                if ent is not None and ent.kind == "team" and name not in entities:
+                    entities.append(name)
 
     if sport == "basketball" and is_wnba_story(text, sub_text):
         # "wnba" contains "nba", and the title's bare city would read as the NBA club (#403).

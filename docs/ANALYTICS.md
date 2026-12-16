@@ -1,8 +1,8 @@
 # Owner analytics
 
 **Status:** milestone "Owner analytics — know what every reader does" (#673–#676).
-Recording (#673), the people dashboard (#674) and the overview (#675) are implemented; the
-daily email (#676) is described here when it lands.
+Recording (#673), the people dashboard (#674), the overview (#675) and the daily summary
+email (#676) are implemented.
 
 Purpose: during the private beta the owner wants to know, per person, what every reader
 does in the app: is the feed good for them, and what do they actually care about. This is
@@ -116,6 +116,19 @@ together (demo profiles excluded), refreshed every minute while open:
   shown most and never opened, and the most opened teams/players, sources, sports, competitions;
 - **devices**: device class, OS, browser of each reader's latest visit; installed count.
 
+## Daily summary email (#676)
+
+`app/services/owner_digest.py`, called by the worker after every cycle (`app/worker.py`).
+Off while `OWNER_DIGEST_TO` is empty (comma-separated recipients, set on the host in
+`/etc/signal/prod.env`; template `deploy/signal.env.example`). From `OWNER_DIGEST_HOUR`
+(default 8) Israel time it sends a Hebrew summary of **yesterday** (Israel day): the numbers,
+each active reader (visits or feed loads, minutes, opens with the article titles, feedback,
+device), new signups, pending approvals, quiet readers (active before, nothing for 3+ days,
+or approved but onboarding not completed), negative feedback, and a link to
+`APP_PUBLIC_URL/analytics`. One row per day in `owner_digests` makes it once-only; a failed
+delivery is retried on later cycles up to 3 times; no configured mailer is recorded and not
+retried. It never raises into the cycle.
+
 ## Retention and deletion
 
 Kept for the beta (no retention job). Deleting an account deletes its `usage_days`,
@@ -124,5 +137,6 @@ Kept for the beta (no retention job). Deleting an account deletes its `usage_day
 
 ## Tests
 
-`backend/tests/test_analytics_recording.py`, `frontend/src/analytics/tracker.test.js`,
+`backend/tests/test_analytics_recording.py`, `test_owner_analytics.py`, `test_owner_digest.py`,
+`frontend/src/analytics/tracker.test.js`, `frontend/src/pages/Analytics*.test.jsx`,
 `frontend/src/pages/Privacy.test.jsx`; route gates in `tests/test_authz_inventory.py`.

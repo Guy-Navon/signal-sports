@@ -152,6 +152,12 @@ def run_tick(cfg: SchedulerConfig, trigger: str) -> "object":
     # URLs are set; never raises, never delays more than a few seconds.
     from app.monitoring import report_cycle
     report_cycle(outcome)
+    # Owner analytics (#676): yesterday's summary email, once a day. Off
+    # unless OWNER_DIGEST_TO is set; never raises.
+    from app.db.database import SessionLocal
+    from app.services.owner_digest import maybe_send_daily
+    with SessionLocal() as s:
+        maybe_send_daily(s)
     return outcome
 
 

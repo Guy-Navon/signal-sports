@@ -1,8 +1,8 @@
 # Owner analytics
 
 **Status:** milestone "Owner analytics — know what every reader does" (#673–#676).
-Recording (#673) is implemented; the dashboard (#674, #675) and the daily email (#676)
-are described here as they land.
+Recording (#673) and the people dashboard (#674) are implemented; the overview (#675) and
+the daily email (#676) are described here as they land.
 
 Purpose: during the private beta the owner wants to know, per person, what every reader
 does in the app: is the feed good for them, and what do they actually care about. This is
@@ -70,6 +70,34 @@ The endpoint (`require_user`, public on the proxy like every `/api/me/*`) answer
 when it drops events: a measurement never fails the app. Limits: 100 events per batch,
 5000 per visit; a visit id owned by another user keeps nothing; client timestamps older
 than 24 h or in the future fall back to the server clock.
+
+## The dashboard (console → **נתונים**, `/analytics`)
+
+Admin only: console route (`RequireOpsRole`) and `require_admin` on the API
+(`app/api/routes_admin.py`), open on the public name like the other admin screens
+(`deploy/caddy/Caddyfile`). Read-only; built by `app/services/owner_analytics.py`. The period
+(`?d=1|7|30|90`) bounds every number; `?u=<user id>` opens one person.
+
+**People** (`GET /api/admin/analytics/people?days=N`): one row per account (demo profiles
+excluded), most recently active first: last activity, active days (visits, feed loads and
+feedback by Israel day), visits, active time, opens / impressions and open rate, positive /
+negative feedback, deepest card, last device, and impressions / opens per decision level.
+Opens are counted from `feedback_events` (`article_opened`, available since day one);
+impressions exist only since #673, so an open rate is shown only when there were impressions.
+
+**One person** (`GET /api/admin/analytics/people/{id}?days=N`):
+- tiles: the numbers above;
+- activity by day: active minutes and opened articles (two single-series bar charts);
+- open rate per decision level ("is the feed right for them?": `high_feed` should be opened
+  more than `feed` and `low_feed`);
+- interests: what they open by team/player, source, sport and competition, marked ★ when
+  followed, plus follows they never opened;
+- timeline, newest first, grouped by Israel day: signup, approval, onboarding and interests
+  completion, each sign-in (device from the session's User-Agent, parsed on read), follow
+  changes, every visit with its steps (screens, opens with card position / section / decision,
+  filters, "more", results games) and a summary of impressions and active time, feedback
+  buttons with the article, and — for days before #673 — the day's feed-load count. An open
+  inside a tracked visit is shown once (as a visit step).
 
 ## Retention and deletion
 

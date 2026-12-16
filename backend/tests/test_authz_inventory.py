@@ -146,6 +146,9 @@ ADMIN = {
     "POST /api/admin/signups/{user_id}/reject",
     # Owner's read-only users screen.
     "GET /api/admin/users",
+    # Owner analytics dashboard (#674, #675).
+    "GET /api/admin/analytics/people",
+    "GET /api/admin/analytics/people/{user_id}",
 }
 
 # Admin gate PLUS an internal environment gate (deliberate double gate).

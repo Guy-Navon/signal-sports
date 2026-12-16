@@ -6,14 +6,14 @@ route here is admin-only; mutations also pass the CSRF middleware.
 
 from typing import List, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.security_deps import require_admin
 from app.db.database import get_session
 from app.db.orm_models import ProfileRow, UserIdentityRow, UserRow
-from app.services import admin_users, auth_service, signup_decision_email
+from app.services import admin_users, auth_service, owner_analytics, signup_decision_email
 
 router = APIRouter()
 
@@ -141,3 +141,23 @@ def list_users(session: Session = Depends(get_session)):
     rows = admin_users.list_users(session, now=auth_service.utc_now())
     items = [UserItem.model_validate(r, from_attributes=True) for r in rows]
     return UserList(total=len(items), items=items)
+
+
+# ── Owner analytics dashboard (#674, #675; docs/ANALYTICS.md) ───────────────
+# Read-only. Shapes are plain dicts built by app.services.owner_analytics;
+# the admin console is their only reader.
+
+@router.get("/admin/analytics/people")
+def analytics_people(days: int = Query(30, ge=1, le=365), session: Session = Depends(get_session)):
+    """One row per reader: activity, opens, open rate, feedback, device."""
+    return {"days": days, "items": owner_analytics.people(session, days=days, now=auth_service.utc_now())}
+
+
+@router.get("/admin/analytics/people/{user_id}")
+def analytics_person(user_id: str, days: int = Query(30, ge=1, le=365),
+                     session: Session = Depends(get_session)):
+    """One reader: metrics, follows vs what they open, and the full timeline."""
+    result = owner_analytics.person(session, user_id, days=days, now=auth_service.utc_now())
+    if result is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return {"days": days, **result}

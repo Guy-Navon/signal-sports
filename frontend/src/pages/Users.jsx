@@ -13,11 +13,11 @@ import { formatDateTime } from "@/api/normalizers";
 export const USER_FILTERS = [
   { id: "all", label: "הכול" },
   { id: "active7", label: "פעילים השבוע" },
-  { id: "stuck", label: "לא סיימו הרשמה" },
-  { id: "idle", label: "לא חזרו 7+ ימים" },
+  { id: "stuck", label: "הרשמה לא הושלמה" },
+  { id: "idle", label: "בלי פעילות 7+ ימים" },
 ];
 
-const STATUS_LABELS = { pending: "ממתין לאישור", rejected: "נדחה" };
+const STATUS_LABELS = { pending: "בהמתנה לאישור", rejected: "הבקשה נדחתה" };
 const SCOPE_LABELS = { team: "קבוצות", player: "שחקנים", competition: "ליגות", sport: "ענפים" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -105,7 +105,7 @@ export default function Users() {
       <PageHeader
         title="משתמשים"
         icon={UsersIcon}
-        subtitle={stats ? `${stats.total} חשבונות · ${stats.active7} פעילים השבוע · ${stats.onboarded} סיימו הרשמה` : "טוען…"}
+        subtitle={stats ? `${stats.total} חשבונות · ${stats.active7} פעילים השבוע · ${stats.onboarded} השלימו הרשמה` : "טוען…"}
       />
       <UsersList filter={filter} onFilter={setFilter} data={data} error={error} onRefresh={load} />
     </div>
@@ -161,7 +161,7 @@ function UserCard({ user, now }) {
         <div className="min-w-0">
           <div className="font-medium truncate">
             {user.display_name || "—"}
-            {user.role === "admin" && <span className="text-xs text-text-dim"> · מנהל</span>}
+            {user.role === "admin" && <span className="text-xs text-text-dim"> · ניהול</span>}
           </div>
           <bdi dir="ltr" className="text-sm text-text-secondary break-all">{user.email || user.id}</bdi>
         </div>
@@ -171,15 +171,15 @@ function UserCard({ user, now }) {
       </div>
       {status && <div className="text-xs text-text-dim">{status}</div>}
       <div className="text-xs text-text-dim">
-        נרשם {formatDateTime(user.created_at)} · {user.google ? "Google" : "סיסמה"} ·{" "}
-        {finishedOnboarding(user) ? "סיים הרשמה" : "לא סיים הרשמה"}
+        הרשמה {formatDateTime(user.created_at)} · {user.google ? "Google" : "סיסמה"} ·{" "}
+        {finishedOnboarding(user) ? "הרשמה הושלמה" : "הרשמה לא הושלמה"}
       </div>
       <div className="text-xs text-text-dim">
-        נכנס לפיד {user.active_days_7} מתוך 7 הימים האחרונים · {user.active_days_30} ימים ב־30 יום ·{" "}
+        כניסות לפיד: {user.active_days_7} מתוך 7 הימים האחרונים · {user.active_days_30} ימים ב־30 יום ·{" "}
         {user.feed_views_30} צפיות
       </div>
       {groups.length === 0 ? (
-        <div className="text-xs text-text-dim">לא בחר מה לעקוב</div>
+        <div className="text-xs text-text-dim">לא נבחר מעקב</div>
       ) : (
         <div className="text-sm space-y-0.5">
           {groups.map((g) => (

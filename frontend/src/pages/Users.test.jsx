@@ -73,13 +73,13 @@ describe("users list", () => {
     expect(html).toContain("friend@gmail.com");
     expect(html).toContain("פעילות אחרונה: אתמול");
     expect(html).toContain("מכבי תל אביב, הפועל תל אביב");
-    expect(html).toContain("סיים הרשמה");
+    expect(html).toContain("הרשמה הושלמה");
   });
 
   it("marks an account that chose nothing and a pending one", () => {
     const html = render({ total: 1, items: [user({ follows: [], approval_status: "pending" })] });
-    expect(html).toContain("לא בחר מה לעקוב");
-    expect(html).toContain("ממתין לאישור");
+    expect(html).toContain("לא נבחר מעקב");
+    expect(html).toContain("בהמתנה לאישור");
   });
 
   it("shows an empty state for a filter with no match", () => {

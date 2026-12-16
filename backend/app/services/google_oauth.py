@@ -444,6 +444,9 @@ def sign_in(session: Session, claims: dict, *, user_agent: Optional[str]) -> tup
             return _login_existing(session, identity, claims, user_agent)
         raise GoogleAuthError("account_exists")
     session.refresh(user)
+    from app.services import signup_decision_email
+
+    signup_decision_email.notify_if_queued(user)
     raw_token, _ = auth_service.create_session(session, user, user_agent=user_agent)
     return user, raw_token
 
@@ -748,6 +751,9 @@ def activate_google_registration(
             return _login_existing(session, identity, claims, user_agent)
         raise GoogleAuthError("account_exists")
     session.refresh(user)
+    from app.services import signup_decision_email
+
+    signup_decision_email.notify_if_queued(user)
     raw_session, _ = auth_service.create_session(session, user, user_agent=user_agent)
     return user, raw_session
 

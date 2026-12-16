@@ -188,6 +188,10 @@ They are separate tables; identity concerns never enter `profiles`.
   (lists the queue; dry run by default). Only queued `role=user` accounts can be decided
   (409 otherwise), so an admin, a demo fixture or a pre-gate account cannot be locked out
   there. Rejecting ends the account's sessions; a rejected account can be approved later.
+  **Request-received email (#670)**: when a new account is committed as `pending` (password
+  signup on confirming its link, Google signup, Google with a third-party address on
+  activation), the user is thanked and told a decision will come by email. Same rules as
+  below: after the commit, never blocks the signup.
   **Decision email (#667)**: after the decision commits, and only when the state changed,
   the user gets an email (`app/services/signup_decision_email.py`): approval says the
   account is open and links to `APP_PUBLIC_URL`; rejection says politely that there is no
@@ -687,6 +691,8 @@ bodies. Later auth work (email verification, Google sign-in, password reset) is 
 the changelog below.
 
 ## Changelog
+
+- 2026-12-16 — #670: a signup that enters the approval queue gets a "request received" email.
 
 - 2026-12-16 — #667: the user is emailed when the owner approves or rejects their signup;
   a mail failure never blocks the decision, and the console says whether it went out.

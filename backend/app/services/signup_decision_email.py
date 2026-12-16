@@ -1,4 +1,4 @@
-"""Tell a queued signup about the owner's decision by email (#667).
+"""Signup queue emails: "request received" (#670) and the owner's decision (#667).
 
 The decision (auth_service.decide_signup) is the product; this email is a
 courtesy on top of it. It is sent only after the decision commits and only when
@@ -79,26 +79,57 @@ def rejection_email(to: str) -> mailer.OutgoingEmail:
     return mailer.OutgoingEmail(to=to, subject=subject, text=text, html=html)
 
 
-def notify(user: UserRow) -> Notification:
-    """Send the email matching the user's (already committed) decision."""
-    if not user.email:
-        return "not_sent"
+def request_received_email(to: str) -> mailer.OutgoingEmail:
+    """#670: the signup entered the approval queue."""
+    subject = "קיבלנו את בקשת ההצטרפות שלך ל-Signal Sports"
+    text = (
+        "שלום,\n\n"
+        "תודה שנרשמת ל-Signal Sports. הבקשה שלך התקבלה וממתינה לאישור.\n"
+        "כרגע אנחנו פותחים את השירות בהדרגה. ברגע שהחשבון יאושר נשלח לך מייל.\n\n"
+        "— Signal Sports\n"
+    )
+    html = (
+        _HTML_OPEN
+        + "<p>שלום,</p>"
+        "<p>תודה שנרשמת ל-Signal Sports. הבקשה שלך התקבלה וממתינה לאישור.</p>"
+        "<p>כרגע אנחנו פותחים את השירות בהדרגה. ברגע שהחשבון יאושר נשלח לך מייל.</p>"
+        + _HTML_CLOSE
+    )
+    return mailer.OutgoingEmail(to=to, subject=subject, text=text, html=html)
+
+
+def _deliver(message: mailer.OutgoingEmail, what: str) -> Notification:
     configured = mailer.get_mailer()
     if configured is None:
-        logger.warning("Signup decision email not sent: no mailer is configured")
+        logger.warning("%s email not sent: no mailer is configured", what)
         return "no_mailer"
-    approved = user.approval_status == auth_service.APPROVAL_APPROVED
-    message = approval_email(user.email) if approved else rejection_email(user.email)
     try:
         configured.send(message)
     except mailer.MailDeliveryError as exc:
         # Domain only, never the full address.
         logger.warning(
-            "Signup decision email delivery failed (domain %s): %s",
-            user.email.partition("@")[2], exc,
+            "%s email delivery failed (domain %s): %s",
+            what, message.to.partition("@")[2], exc,
         )
         return "not_sent"
     return "sent"
+
+
+def notify_if_queued(user: UserRow) -> Optional[Notification]:
+    """#670: call right after a NEW account is committed. Emails "request
+    received" when the account entered the approval queue; never raises."""
+    if user.approval_status != auth_service.APPROVAL_PENDING or not user.email:
+        return None
+    return _deliver(request_received_email(user.email), "Signup request received")
+
+
+def notify(user: UserRow) -> Notification:
+    """Send the email matching the user's (already committed) decision."""
+    if not user.email:
+        return "not_sent"
+    approved = user.approval_status == auth_service.APPROVAL_APPROVED
+    message = approval_email(user.email) if approved else rejection_email(user.email)
+    return _deliver(message, "Signup decision")
 
 
 def decide_and_notify(

@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, ArrowRight, RefreshCw, Star } from "lucide-react";
-import { getAnalyticsPeople, getAnalyticsPerson } from "@/api/client";
+import { getAnalyticsOverview, getAnalyticsPeople, getAnalyticsPerson } from "@/api/client";
+import AnalyticsOverview from "@/pages/AnalyticsOverview";
 import PageHeader from "@/components/shared/PageHeader";
 import SectionCard from "@/components/shared/SectionCard";
 import { consoleAlert, consoleButton } from "@/components/ops/consoleStyles";
 import { BarChart, HBars, StatTile } from "@/components/analytics/Charts";
+import DecisionRates from "@/components/analytics/DecisionRates";
 import {
-  DECISION_LABELS, PERIODS, ago, deviceLabel, groupByDay, itemTone, minutes, percent,
+  PERIODS, ago, deviceLabel, groupByDay, itemTone, minutes, percent,
   stepText, timeOfDay, timelineText,
 } from "@/components/analytics/analyticsModel";
 
@@ -18,6 +20,7 @@ export default function Analytics() {
   const [params, setParams] = useSearchParams();
   const userId = params.get("u");
   const days = Number(params.get("d")) || 30;
+  const tab = params.get("t") === "overview" ? "overview" : "people";
 
   const setDays = (d) => {
     const next = new URLSearchParams(params);
@@ -30,6 +33,12 @@ export default function Analytics() {
     else next.delete("u");
     setParams(next);
   };
+  const setTab = (t) => {
+    const next = new URLSearchParams(params);
+    next.set("t", t);
+    next.delete("u");
+    setParams(next);
+  };
 
   return (
     <div className="max-w-4xl space-y-5">
@@ -38,7 +47,14 @@ export default function Analytics() {
       {userId ? (
         <PersonView userId={userId} days={days} onBack={() => openPerson(null)} />
       ) : (
-        <PeopleView days={days} onOpen={openPerson} />
+        <>
+          <Tabs tab={tab} onTab={setTab} />
+          {tab === "overview" ? (
+            <OverviewView days={days} onOpen={openPerson} />
+          ) : (
+            <PeopleView days={days} onOpen={openPerson} />
+          )}
+        </>
       )}
     </div>
   );
@@ -60,6 +76,40 @@ export function PeriodPicker({ days, onDays }) {
       ))}
     </div>
   );
+}
+
+const TABS = [
+  { id: "people", label: "אנשים" },
+  { id: "overview", label: "סקירה כללית" },
+];
+
+function Tabs({ tab, onTab }) {
+  return (
+    <div className="flex gap-1 border-b border-border" role="tablist" aria-label="תצוגה">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={tab === t.id}
+          onClick={() => onTab(t.id)}
+          className={`px-4 min-h-[44px] text-sm border-b-2 -mb-px ${tab === t.id ? "border-signal-feed text-foreground font-medium" : "border-transparent text-text-secondary"}`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function OverviewView({ days, onOpen }) {
+  const { data, error, reload } = useLoad(() => getAnalyticsOverview(days), [days]);
+  useEffect(() => {
+    // "Now in the app" stays current while the page is open.
+    const id = setInterval(reload, 60_000);
+    return () => clearInterval(id);
+  }, [reload]);
+  return <AnalyticsOverview data={data} error={error} onOpenPerson={onOpen} />;
 }
 
 function useLoad(loader, deps) {
@@ -227,23 +277,6 @@ function PersonBody({ data, now }) {
       <SectionCard title="ציר זמן">
         <Timeline items={data.timeline} />
       </SectionCard>
-    </>
-  );
-}
-
-export function DecisionRates({ byDecision }) {
-  const rows = Object.entries(byDecision || {}).map(([key, v]) => ({
-    key,
-    label: DECISION_LABELS[key] ?? key,
-    value: v.impressions ? v.opens / v.impressions : 0,
-    display: v.impressions ? `${v.opens}/${v.impressions} · ${percent(v.opens / v.impressions)}` : "לא הוצג",
-  }));
-  return (
-    <>
-      <HBars rows={rows} max={1} />
-      <p className="mt-2 text-xs text-text-dim">
-        אם הפיד מדויק, אחוז הפתיחה של "חשוב" גבוה מזה של "רגיל" ו"נמוך".
-      </p>
     </>
   );
 }

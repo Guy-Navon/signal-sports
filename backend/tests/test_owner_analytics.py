@@ -167,3 +167,50 @@ def test_routes_are_admin_only(admin_client, user_client):
     r = admin_client.get(f"/api/admin/analytics/people/{user_client.identity_user_id}")
     assert r.status_code == 200 and set(r.json()) >= {"summary", "follows", "interests", "timeline"}
     assert admin_client.get("/api/admin/analytics/people?days=0").status_code == 422
+
+
+# ── Overview (#675) ──────────────────────────────────────────────────────────
+
+def test_overview_kpis_quality_and_live():
+    uid, a1, a2 = _seed()
+    with SessionLocal() as s:
+        # A visit still going on right now.
+        s.add(AnalyticsSessionRow(id=f"v{uuid.uuid4().hex}", user_id=uid, started_at=_ago(minutes=3),
+                                  last_event_at=_ago(minutes=1), device="mobile", os="iOS", browser="Safari",
+                                  events=1, active_seconds=0, max_position=0))
+        s.commit()
+        o = owner_analytics.overview(s, days=7, now=NOW)
+    k = o["kpis"]
+    assert k["active_readers"] >= 1 and k["opens"] >= 1 and k["impressions"] >= 2
+    assert o["previous"]["visits"] == 0  # nothing tracked the week before
+    assert len(o["daily"]) == 8
+    assert o["feed"]["by_decision"]["high_feed"]["opens"] >= 1
+    assert any(n["article"]["id"] == a2 for n in o["feed"]["negative"])
+    assert any(row["article"]["id"] == a2 for row in o["feed"]["dead"])  # seen, never opened
+    assert all(row["article"]["id"] != a1 for row in o["feed"]["dead"])
+    assert any(b["visits"] for b in o["feed"]["depth"] if b["bucket"] == "11-20")
+    assert any(r["user_id"] == uid for r in o["live"]["now"])
+    assert len(o["heatmap"]) == 7 and all(len(row) == 24 for row in o["heatmap"])
+    assert sum(map(sum, o["heatmap"])) >= 2
+
+
+def test_funnel_and_retention():
+    uid, _, _ = _seed()
+    with SessionLocal() as s:
+        stuck = f"usr_{uuid.uuid4().hex[:10]}"
+        s.add(UserRow(id=stuck, email=f"{stuck}@example.com", role="user", created_at=_ago(days=2)))
+        s.commit()
+        o = owner_analytics.overview(s, days=30, now=NOW)
+    funnel = {step["key"]: step for step in o["funnel"]}
+    assert funnel["signed_up"]["count"] >= funnel["onboarded"]["count"] >= funnel["returned"]["count"]
+    assert f"{uid}@example.com" in funnel["returned"]["people"]
+    assert f"{stuck}@example.com" not in funnel["onboarded"]["people"]
+    assert o["retention"] and all(0 <= x <= 1 for row in o["retention"] for x in row["weeks"])
+    assert all(row["weeks"][0] is not None for row in o["retention"])
+
+
+def test_overview_route_is_admin_only(admin_client, user_client):
+    assert user_client.get("/api/admin/analytics/overview").status_code == 403
+    r = admin_client.get("/api/admin/analytics/overview?days=7")
+    assert r.status_code == 200
+    assert set(r.json()) >= {"kpis", "previous", "daily", "funnel", "retention", "heatmap", "devices", "live", "feed"}

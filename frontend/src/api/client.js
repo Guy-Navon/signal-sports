@@ -297,6 +297,10 @@ export function getAnalyticsPeople(days = 30) {
   return apiFetch(`/api/admin/analytics/people?days=${encodeURIComponent(days)}`);
 }
 
+export function getAnalyticsOverview(days = 30) {
+  return apiFetch(`/api/admin/analytics/overview?days=${encodeURIComponent(days)}`);
+}
+
 export function getAnalyticsPerson(userId, days = 30) {
   return apiFetch(`/api/admin/analytics/people/${encodeURIComponent(userId)}?days=${encodeURIComponent(days)}`);
 }

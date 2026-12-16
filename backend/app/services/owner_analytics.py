@@ -379,3 +379,275 @@ def series(days: dict, w: Window, *, keys: Iterable[str]) -> list[dict]:
         out.append({"day": key, **{k: round(row.get(k, 0), 1) for k in keys}})
         day += timedelta(days=1)
     return out
+
+
+# ── Overview (#675) ──────────────────────────────────────────────────────────
+
+LIVE_MINUTES = 5
+DEPTH_BUCKETS = ((1, 5), (6, 10), (11, 20), (21, 40), (41, 10_000))
+
+
+def _readers(d: Data) -> list:
+    return [u for u in d.users if u.role != "demo"]
+
+
+def _active_days_by_user(d: Data) -> dict:
+    days: dict = defaultdict(set)
+    for u in d.usage:
+        days[u.user_id].add(u.day)
+    for v in d.visits:
+        days[v.user_id].add(_day(v.started_at))
+    for f in d.feedback:
+        days[f.user_id].add(_day(f.created_at))
+    for uid in days:
+        days[uid].discard(None)
+    return days
+
+
+def _kpis(d: Data, w: Window) -> dict:
+    readers = {u.id for u in _readers(d)}
+    until_day = w.until.astimezone(ISRAEL).date().isoformat()
+    active = {uid for uid, days in _active_days_by_user(d).items()
+              if uid in readers and any(w.since_day <= day <= until_day for day in days)}
+    visits = [v for v in d.visits if v.user_id in readers and w.contains(v.started_at)]
+    events = [e for e in d.events if e.user_id in readers and w.contains(e.created_at)]
+    feedback = [f for f in d.feedback if f.user_id in readers and w.contains(f.created_at)]
+    impressions = sum(1 for e in events if e.type == "impression")
+    opens = sum(1 for f in feedback if f.action == "article_opened")
+    return {
+        "readers": len(readers),
+        "active_readers": len(active),
+        "new_signups": sum(1 for u in _readers(d) if w.contains(u.created_at)),
+        "visits": len(visits),
+        "active_minutes": round(sum(v.active_seconds or 0 for v in visits) / 60),
+        "impressions": impressions,
+        "opens": opens,
+        "open_rate": round(opens / impressions, 3) if impressions else None,
+        "positive": sum(1 for f in feedback if f.action in POSITIVE),
+        "negative": sum(1 for f in feedback if f.action in NEGATIVE),
+    }
+
+
+def _daily(d: Data, w: Window) -> list[dict]:
+    readers = {u.id for u in _readers(d)}
+    days: dict = defaultdict(lambda: {"active_readers": set(), "visits": 0, "opens": 0, "active_minutes": 0.0})
+    for uid, active in _active_days_by_user(d).items():
+        if uid in readers:
+            for day in active:
+                days[day]["active_readers"].add(uid)
+    for v in d.visits:
+        if v.user_id in readers and w.contains(v.started_at):
+            row = days[_day(v.started_at)]
+            row["visits"] += 1
+            row["active_minutes"] += (v.active_seconds or 0) / 60
+    for f in d.feedback:
+        if f.user_id in readers and f.action == "article_opened" and w.contains(f.created_at):
+            days[_day(f.created_at)]["opens"] += 1
+    flat = {k: {**v, "active_readers": len(v["active_readers"])} for k, v in days.items()}
+    return series(flat, w, keys=("active_readers", "visits", "opens", "active_minutes"))
+
+
+def _funnel(d: Data) -> list[dict]:
+    readers = _readers(d)
+    active = _active_days_by_user(d)
+    steps = [
+        ("signed_up", "נרשמו", lambda u: True),
+        ("approved", "אושרו", lambda u: (u.approval_status or "approved") == "approved"),
+        ("onboarded", "השלימו הרשמה", lambda u: u.onboarding_completed_at is not None),
+        ("first_feed", "פתחו את הפיד", lambda u: len(active.get(u.id, ())) >= 1),
+        ("returned", "חזרו ביום נוסף", lambda u: len(active.get(u.id, ())) >= 2),
+        ("regular", "פעילים 5+ ימים", lambda u: len(active.get(u.id, ())) >= 5),
+    ]
+    out, remaining = [], readers
+    for key, label, test in steps:
+        remaining = [u for u in remaining if test(u)]
+        out.append({"key": key, "label": label, "count": len(remaining),
+                    "people": [u.email or u.id for u in remaining][:50]})
+    return out
+
+
+def _retention(d: Data, now: datetime) -> list[dict]:
+    """Signup weeks (Sunday start, Israel time): share of the cohort active in
+    each later week. Weeks that have not happened yet are None."""
+    active = _active_days_by_user(d)
+
+    def week_start(day_iso: str):
+        day = datetime.fromisoformat(day_iso).date()
+        return day - timedelta(days=(day.weekday() + 1) % 7)
+
+    this_week = week_start(now.astimezone(ISRAEL).date().isoformat())
+    cohorts: dict = defaultdict(list)
+    for u in _readers(d):
+        signup = _day(u.created_at)
+        if signup:
+            cohorts[week_start(signup)].append(u.id)
+    out = []
+    for start in sorted(cohorts):
+        members = cohorts[start]
+        weeks = []
+        for k in range(0, 8):
+            target = start + timedelta(days=7 * k)
+            if target > this_week:
+                break
+            hit = sum(1 for uid in members
+                      if any(week_start(day) == target for day in active.get(uid, ())))
+            weeks.append(round(hit / len(members), 3))
+        out.append({"week": start.isoformat(), "size": len(members), "weeks": weeks})
+    return out
+
+
+def _heatmap(d: Data, w: Window) -> list[list[int]]:
+    """7 x 24 (Sunday first, Israel hours): visit starts plus article opens."""
+    grid = [[0] * 24 for _ in range(7)]
+    readers = {u.id for u in _readers(d)}
+
+    def bump(stamp):
+        dt = _parse(stamp)
+        if dt and w.contains(stamp):
+            local = dt.astimezone(ISRAEL)
+            grid[(local.weekday() + 1) % 7][local.hour] += 1
+
+    for v in d.visits:
+        if v.user_id in readers:
+            bump(v.started_at)
+    for f in d.feedback:
+        if f.user_id in readers and f.action == "article_opened":
+            bump(f.created_at)
+    if not any(v.user_id in readers for v in d.visits):
+        for u in d.usage:  # before visit tracking: the day's first feed load
+            if u.user_id in readers:
+                bump(u.first_view_at)
+    return grid
+
+
+def _devices(d: Data) -> dict:
+    latest: dict = {}
+    for v in d.visits:
+        if v.user_id not in latest or v.last_event_at > latest[v.user_id].last_event_at:
+            latest[v.user_id] = v
+    count = lambda attr: Counter(getattr(v, attr) or "other" for v in latest.values()).most_common()  # noqa: E731
+    return {
+        "device": count("device"),
+        "os": count("os"),
+        "browser": count("browser"),
+        "installed": sum(1 for v in latest.values() if v.standalone),
+        "readers": len(latest),
+    }
+
+
+def _live(d: Data, now: datetime) -> dict:
+    emails = {u.id: (u.email or u.id) for u in d.users}
+    names = {uid: p.display_name for uid, p in d.profiles.items()}
+    cutoff = now - timedelta(minutes=LIVE_MINUTES)
+    hour = now - timedelta(hours=1)
+    last_screen: dict = {}
+    for e in sorted(d.events, key=lambda e: e.created_at):
+        if e.type == "screen_view" and e.session_id:
+            last_screen[e.session_id] = e.path
+    now_rows = [
+        {"user_id": v.user_id, "email": emails.get(v.user_id), "name": names.get(v.user_id),
+         "since": v.started_at, "last_event_at": v.last_event_at, "screen": last_screen.get(v.id),
+         "device": v.device, "os": v.os}
+        for v in d.visits if (_parse(v.last_event_at) or now) >= cutoff
+    ]
+    hour_events = [e for e in d.events if (_parse(e.created_at) or hour) > hour and e.session_id]
+    hour_opens = [f for f in d.feedback if f.action == "article_opened" and (_parse(f.created_at) or hour) > hour]
+    return {
+        "now": sorted(now_rows, key=lambda r: r["last_event_at"], reverse=True),
+        "last_hour": {
+            "readers": len({e.user_id for e in hour_events} | {f.user_id for f in hour_opens}),
+            "opens": len(hour_opens),
+            "events": len(hour_events),
+        },
+    }
+
+
+def _feed_quality(d: Data, w: Window) -> dict:
+    readers = {u.id for u in _readers(d)}
+    events = [e for e in d.events if e.user_id in readers and w.contains(e.created_at)]
+    feedback = [f for f in d.feedback if f.user_id in readers and w.contains(f.created_at)]
+    imp = Counter((e.props or {}).get("decision") for e in events if e.type == "impression")
+    opn = Counter((f.context or {}).get("decision") for f in feedback if f.action == "article_opened")
+    by_section_imp = Counter((e.props or {}).get("section") for e in events if e.type == "impression")
+    by_section_open = Counter((e.props or {}).get("section") for e in events if e.type == "article_open")
+    depth = Counter()
+    for v in d.visits:
+        if v.user_id in readers and w.contains(v.started_at) and v.max_position:
+            for lo, hi in DEPTH_BUCKETS:
+                if lo <= v.max_position <= hi:
+                    depth[f"{lo}-{hi}" if hi < 10_000 else f"{lo}+"] += 1
+    emails = {u.id: (u.email or u.id) for u in d.users}
+    negative = sorted((f for f in feedback if f.action in NEGATIVE), key=lambda f: f.created_at, reverse=True)
+    opened_ids = {f.article_id for f in feedback if f.action == "article_opened"}
+    seen = Counter(e.article_id for e in events if e.type == "impression")
+    seen_by = defaultdict(set)
+    for e in events:
+        if e.type == "impression":
+            seen_by[e.article_id].add(e.user_id)
+    dead = [(aid, n) for aid, n in seen.most_common() if aid not in opened_ids][:15]
+
+    def top(key):
+        c = Counter()
+        for f in feedback:
+            if f.action != "article_opened":
+                continue
+            a = d.articles.get(f.article_id)
+            if a is None:
+                continue
+            if key == "entity":
+                for e in a.entity_ids or []:
+                    c[e] += 1
+            else:
+                value = getattr(a, key)
+                if value:
+                    c[value] += 1
+        out = []
+        for k, n in c.most_common(12):
+            if key == "entity":
+                name = _target_name("team" if k.startswith("team:") else "player", k)
+            elif key == "sport":
+                name = _target_name("sport", k)
+            elif key == "primary_competition":
+                name = _target_name("competition", k)
+            else:
+                name = k
+            out.append({"id": k, "name": name, "opens": n})
+        return out
+
+    return {
+        "by_decision": {k: {"impressions": imp.get(k, 0), "opens": opn.get(k, 0)} for k in DECISIONS},
+        "by_section": [{"section": s, "impressions": by_section_imp.get(s, 0), "opens": by_section_open.get(s, 0)}
+                       for s in ("lead", "important", "stream", "latest", "brief")],
+        "depth": [{"bucket": (f"{lo}-{hi}" if hi < 10_000 else f"{lo}+"),
+                   "visits": depth.get(f"{lo}-{hi}" if hi < 10_000 else f"{lo}+", 0)} for lo, hi in DEPTH_BUCKETS],
+        "negative": [
+            {"at": f.created_at, "user": emails.get(f.user_id), "user_id": f.user_id, "action": f.action,
+             "decision": (f.context or {}).get("decision"),
+             "article": _article_view(d.articles.get(f.article_id), f.article_id)}
+            for f in negative[:30]
+        ],
+        "dead": [{"article": _article_view(d.articles.get(aid), aid), "impressions": n,
+                  "readers": len(seen_by[aid])} for aid, n in dead],
+        "top_sources": top("source_display_name"),
+        "top_sports": top("sport"),
+        "top_competitions": top("primary_competition"),
+        "top_entities": top("entity"),
+    }
+
+
+def overview(session: Session, *, days: int, now: datetime) -> dict:
+    w = window(days, now)
+    previous = Window(since=w.since - (w.until - w.since), until=w.since)
+    everything = load(session, window(3650, now))
+    current = load(session, w)
+    return {
+        "kpis": _kpis(current, w),
+        "previous": _kpis(load(session, previous), previous),
+        "daily": _daily(current, w),
+        "funnel": _funnel(everything),
+        "retention": _retention(everything, now),
+        "heatmap": _heatmap(current, w),
+        "devices": _devices(current),
+        "live": _live(load(session, window(1, now)), now),
+        "feed": _feed_quality(current, w),
+    }

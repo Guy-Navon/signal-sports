@@ -1,8 +1,8 @@
 # Owner analytics
 
 **Status:** milestone "Owner analytics — know what every reader does" (#673–#676).
-Recording (#673) and the people dashboard (#674) are implemented; the overview (#675) and
-the daily email (#676) are described here as they land.
+Recording (#673), the people dashboard (#674) and the overview (#675) are implemented; the
+daily email (#676) is described here when it lands.
 
 Purpose: during the private beta the owner wants to know, per person, what every reader
 does in the app: is the feed good for them, and what do they actually care about. This is
@@ -98,6 +98,23 @@ impressions exist only since #673, so an open rate is shown only when there were
   filters, "more", results games) and a summary of impressions and active time, feedback
   buttons with the article, and — for days before #673 — the day's feed-load count. An open
   inside a tracked visit is shown once (as a visit step).
+
+**Overview** (tab "סקירה כללית", `GET /api/admin/analytics/overview?days=N`), all readers
+together (demo profiles excluded), refreshed every minute while open:
+- **live**: visits with an event in the last 5 minutes (who, current screen, since when) and
+  the last hour's readers and opens;
+- **KPIs** with the same-length previous period: active readers / readers, visits, active
+  time, new signups, opens, open rate, positive and negative feedback;
+- **daily series**: active readers, visits, opens, active minutes (one chart each, no dual axis);
+- **funnel** (all time): signed up → approved → onboarded → opened the feed → came back on
+  another day → active 5+ days, with who stopped before each step;
+- **retention**: signup-week cohorts (Sunday weeks, Israel time), share active in each later week;
+- **heatmap**: weekday × hour (Israel time) of visit starts and article opens (before #673,
+  the day's first feed load);
+- **feed quality**: open rate per decision level and per feed section, scroll depth (deepest
+  card per visit), the latest negative feedback with the article and its decision, stories
+  shown most and never opened, and the most opened teams/players, sources, sports, competitions;
+- **devices**: device class, OS, browser of each reader's latest visit; installed count.
 
 ## Retention and deletion
 

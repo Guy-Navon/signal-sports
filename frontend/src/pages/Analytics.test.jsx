@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("@/api/client", () => ({ getAnalyticsPeople: vi.fn(), getAnalyticsPerson: vi.fn() }));
 
-import { DecisionRates, PeopleList, PersonDetail, Timeline } from "./Analytics";
+import { PeopleList, PersonDetail, Timeline } from "./Analytics";
+import DecisionRates from "@/components/analytics/DecisionRates";
 import {
   ago, deviceLabel, groupByDay, minutes, percent, stepText, timelineText,
 } from "@/components/analytics/analyticsModel";

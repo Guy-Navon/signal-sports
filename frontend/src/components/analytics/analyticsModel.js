@@ -32,6 +32,14 @@ const SCREEN_LABELS = {
   "/account": "חשבון",
 };
 
+export const SECTION_NAMES = {
+  lead: "כותרת ראשית",
+  important: "חשובים",
+  stream: "הזרם",
+  latest: "אחרונים",
+  brief: "בקצרה",
+};
+
 const SECTION_LABELS = {
   lead: "כותרת ראשית",
   important: "חשובים",
@@ -53,6 +61,14 @@ export function screenLabel(path) {
 export function percent(rate) {
   if (rate === null || rate === undefined) return "—";
   return `${Math.round(rate * 100)}%`;
+}
+
+/** "+3 לעומת קודם" / "−2 לעומת קודם" / "כמו קודם". */
+export function delta(current, previous) {
+  if (previous === null || previous === undefined) return null;
+  const d = Math.round((current || 0) - (previous || 0));
+  if (d === 0) return "כמו בתקופה הקודמת";
+  return `${d > 0 ? "+" : "−"}${Math.abs(d)} לעומת התקופה הקודמת`;
 }
 
 export function minutes(value) {

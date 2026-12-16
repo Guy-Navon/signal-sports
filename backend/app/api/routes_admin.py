@@ -161,3 +161,10 @@ def analytics_person(user_id: str, days: int = Query(30, ge=1, le=365),
     if result is None:
         raise HTTPException(status_code=404, detail="not_found")
     return {"days": days, **result}
+
+
+@router.get("/admin/analytics/overview")
+def analytics_overview(days: int = Query(30, ge=1, le=365), session: Session = Depends(get_session)):
+    """Everyone together: KPIs vs the previous period, daily series, funnel,
+    retention, hour x weekday heatmap, devices, live now, feed quality."""
+    return {"days": days, **owner_analytics.overview(session, days=days, now=auth_service.utc_now())}

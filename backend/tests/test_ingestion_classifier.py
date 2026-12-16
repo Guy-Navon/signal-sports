@@ -610,3 +610,37 @@ class TestTransferFeeVocabulary62:
         assert r.sport == "football"
         assert "Maccabi Tel Aviv Football" in r.entities
         assert r.event_type == "signing"
+
+
+class TestPeopleOnlyGameResultTakesSubtitleClubs:
+    """#663: a game-result title naming only people (no club) takes the clubs from the
+    subtitle (the game's participants), so an NBA roundup keeps its NBA reach once the
+    stars are in the taxonomy (#661). Other events and subtitle people stay out."""
+
+    def test_game_result_roundup_takes_subtitle_clubs(self):
+        r = classify(
+            "32 נקודות לדונצ'יץ', 27 ליוקיץ'",
+            subtitle="לוס אנג'לס לייקרס ניצחה את דנבר נאגטס 110:104",
+            source_id="walla_sport", language="he",
+        )
+        assert r.event_type == "match_result"
+        assert {"Luka Doncic", "Nikola Jokic"} <= set(r.entities)
+        assert {"Los Angeles Lakers", "Denver Nuggets"} <= set(r.entities)
+
+    def test_subtitle_people_are_not_added(self):
+        r = classify(
+            "32 נקודות לדונצ'יץ' בניצחון",
+            subtitle="לוס אנג'לס לייקרס ניצחה 110:104, ויקטור וומבניאמה קלע 30",
+            source_id="walla_sport", language="he",
+        )
+        assert "Los Angeles Lakers" in r.entities
+        assert "Victor Wembanyama" not in r.entities
+
+    def test_non_game_story_keeps_subtitle_clubs_out(self):
+        # Golden C1's shape: a club in the subtitle courting a player is incidental.
+        r = classify(
+            "זה מה שישכנע את לברון? הפנייה הפומבית שהדהימה את ה-NBA",
+            subtitle="נשיא הסיקסרס התארח בפודקאסט של סוכנו של ג'יימס",
+            source_id="walla_sport", language="he",
+        )
+        assert r.entities == ["LeBron James"]

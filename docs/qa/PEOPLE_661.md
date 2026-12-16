@@ -66,3 +66,19 @@ Khalaili; "כריסטיאנו ג'וניור" (the son) → Ronaldo.
   entities, and two players are not participants (#40). Following the person brings them
   back. Two fixes were tried and dropped (they break golden C1 and the #40 contract).
 - Stored rows keep their facts: the batch reaches articles ingested after deploy only.
+
+## #663 fix (2026-12-16)
+
+A game-result title (competition-anchored event) that names only people takes the
+subtitle's clubs; subtitle people stay out; other events unchanged (golden C1 holds).
+Measured against the pre-#661 rerun (14,308 rows):
+
+- The ~24 lost guy stories come back (NBA roundups, Danny Wolf / Ben Saraf games). Left
+  hidden: "במשחק הראשון בלי ליונל מסי" (football, correct for guy) and one Ben Saraf
+  news story (not a game result).
+- New: 16 Deni game stories gain their clubs from the subtitle (e.g. Portland and
+  Sacramento, the real game) and go feed → high_feed for guy only, through guy's own Portland
+  follow. The Deni fan does not move. No push appears.
+- Census rerun gate: verdict and directional drift identical to main.
+- Dropped variant: requiring two or more people in the title recovered almost nothing.
+

@@ -231,8 +231,9 @@ abroad and tennis players.
 - **Coaches are not in this batch.** A coach mention is stored as his club, never as himself,
   so a coach follow matches nothing (`coach:oded_kattash`: 0 of 81 headlines). Fixing that is a
   classifier change of its own (#661 follow-up).
-- **Known side effect (#663):** a title that names only people no longer takes clubs from the
-  subtitle, so some NBA roundups lose their NBA reach for a league follower.
+- **Side effect, fixed by #663:** a title that names only people stopped taking clubs from the
+  subtitle, so NBA roundups lost their NBA reach. Since #663 a game-result title naming only
+  people takes the subtitle's clubs again (docs/LLM_CLASSIFICATION.md, subtitle gap-filling).
 
 ## Accepted trade-off (PR 1)
 

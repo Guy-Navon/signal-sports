@@ -91,6 +91,13 @@ export function peopleForSelection(catalog, follows) {
   });
 }
 
+// Hebrew sport name for a team/person label (#660: two clubs can share a
+// name across sports, e.g. מכבי תל אביב in basketball and football).
+export function sportDisplayName(catalog, sportId) {
+  const sport = (catalog?.sports || []).find((s) => s.id === sportId);
+  return sport?.display_he || "";
+}
+
 // ── Global search (all selectable items, Hebrew + English) ────────────────────
 
 function matches(query, item) {
@@ -105,7 +112,9 @@ function matches(query, item) {
 // Flat search across sports, selectable competitions, teams, and people —
 // independent of the disclosure state (a user can follow Hapoel TLV bb
 // without ever selecting basketball). Returns picker-ready entries.
-export function searchCatalog(catalog, query) {
+// includePeople=false leaves players out (onboarding, where people are
+// "בקרוב" until the people mechanism lands, #661).
+export function searchCatalog(catalog, query, { includePeople = true } = {}) {
   if (!catalog || !query || query.trim().length < 2) return [];
   const results = [];
   for (const sport of catalog.sports || []) {
@@ -123,7 +132,7 @@ export function searchCatalog(catalog, query) {
       results.push({ scope: "team", item: team });
     }
   }
-  for (const person of catalog.people || []) {
+  for (const person of includePeople ? catalog.people || [] : []) {
     if (person.selectable && matches(query, person)) {
       results.push({ scope: "player", item: person });
     }

@@ -44,3 +44,8 @@
   .signal-ui .sg-interest-steps { gap: 6px; }
   .signal-ui .sg-interest-steps button { font-size: 13.5px; }
 }
+.signal-ui .sg-interest-row__text { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+.signal-ui .sg-interest-row__pick .sg-interest-row__meta { margin: 0; color: var(--sg-dim); font-size: 13px; font-weight: 400; }
+.signal-ui .sg-sport-meta { display: inline-flex; align-items: center; gap: 4px; }
+.signal-ui .sg-sport-glyph { flex: none; }
+.signal-ui .sg-interest-soon { color: var(--sg-dim); font-size: 15px; padding-block: 12px; border-block-end: 1px solid var(--sg-line); }

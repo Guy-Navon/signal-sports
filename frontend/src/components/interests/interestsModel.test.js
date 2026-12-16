@@ -7,6 +7,7 @@ import {
   parentSuggestions,
   peopleForSelection,
   searchCatalog,
+  sportDisplayName,
   teamsForSelection,
   toggleFollow,
   toggleStar,
@@ -257,5 +258,20 @@ describe("shared Champions League name", () => {
   it("is listed with the basketball competitions after EuroCup", () => {
     expect(competitionsForSport(clCatalog, "basketball").map((c) => c.id))
       .toEqual(["comp:eurocup", "comp:bcl"]);
+  });
+});
+
+describe("sport labels (#660)", () => {
+  it("sportDisplayName resolves the Hebrew sport name from the catalog", () => {
+    expect(sportDisplayName(catalog, "basketball")).toBe("כדורסל");
+    expect(sportDisplayName(catalog, "football")).toBe("כדורגל");
+    expect(sportDisplayName(catalog, "curling")).toBe("");
+  });
+
+  it("searchCatalog can leave people out (onboarding: people are בקרוב)", () => {
+    expect(searchCatalog(catalog, "deni").map((r) => r.scope)).toEqual(["player"]);
+    expect(searchCatalog(catalog, "deni", { includePeople: false })).toEqual([]);
+    expect(searchCatalog(catalog, "hapoel", { includePeople: false }).map((r) => r.scope))
+      .toEqual(["team"]);
   });
 });

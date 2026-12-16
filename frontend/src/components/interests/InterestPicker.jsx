@@ -3,11 +3,13 @@ import { Check, Sparkles } from "lucide-react";
 import "./interests.css";
 import FollowChip from "@/components/interests/FollowChip";
 import CatalogSearch from "@/components/interests/CatalogSearch";
+import SportGlyph from "@/components/interests/SportGlyph";
 import {
   competitionsForSport,
   isFollowed,
   parentSuggestions,
   peopleForSelection,
+  sportDisplayName,
   teamsForSelection,
   toggleFollow,
   toggleStar,
@@ -22,6 +24,22 @@ import {
 //
 // Contract: selections NEVER create parent scopes implicitly — parents are
 // suggested as one-tap chips only.
+//
+// #660: each team chip names its sport (glyph + Hebrew name), since a club
+// name can exist in two sports. In onboarding the people section reads
+// "בקרוב" until a real people mechanism lands (#661); the manage page keeps
+// player follows editable so existing profiles are untouched.
+
+function SportMeta({ catalog, sport }) {
+  const name = sportDisplayName(catalog, sport);
+  if (!name) return null;
+  return (
+    <span className="sg-sport-meta" data-sport={sport}>
+      <SportGlyph sport={sport} />
+      {name}
+    </span>
+  );
+}
 
 function Section({ title, children }) {
   return (
@@ -83,6 +101,7 @@ export default function InterestPicker({
   const showSports = variant === "manage" || step === "sports";
   const showComps = variant === "manage" || step === "competitions";
   const showTeams = variant === "manage" || step === "teams";
+  const peopleSoon = variant === "onboarding";
 
   const compSports = showComps
     ? (variant === "manage"
@@ -92,7 +111,12 @@ export default function InterestPicker({
 
   return (
     <div className="sg-interest-picker">
-      <CatalogSearch catalog={catalog} follows={follows} onPick={handleToggle} />
+      <CatalogSearch
+        catalog={catalog}
+        follows={follows}
+        onPick={handleToggle}
+        includePeople={!peopleSoon}
+      />
 
       {suggestions.length > 0 && (
         <div className="sg-interest-suggestions">
@@ -144,7 +168,7 @@ export default function InterestPicker({
 
       {showTeams && (
         <>
-          {teams.length === 0 && people.length === 0 && <p className="sg-form-empty">בחרו ענף או ליגה כדי לראות קבוצות ושחקנים. אפשר גם לחפש ישירות.</p>}
+          {teams.length === 0 && (peopleSoon || people.length === 0) && <p className="sg-form-empty">{peopleSoon ? "בחרו ענף או ליגה כדי לראות קבוצות. אפשר גם לחפש ישירות." : "בחרו ענף או ליגה כדי לראות קבוצות ושחקנים. אפשר גם לחפש ישירות."}</p>}
           {teams.length > 0 && (
             <Section title="קבוצות">
               {teams.map((team) => {
@@ -155,6 +179,7 @@ export default function InterestPicker({
                   <FollowChip
                     key={team.id}
                     label={team.display_he}
+                    meta={<SportMeta catalog={catalog} sport={team.sport} />}
                     followed={Boolean(followed)}
                     starred={Boolean(followed?.starred)}
                     onToggle={() => handleToggle("team", team.id)}
@@ -164,7 +189,13 @@ export default function InterestPicker({
               })}
             </Section>
           )}
-          {people.length > 0 && (
+          {peopleSoon && (
+            <div className="sg-interest-section" data-testid="people-soon">
+              <h3>שחקנים ואנשים</h3>
+              <p className="sg-interest-soon">בקרוב — אפשרות לעקוב אחרי שחקנים ומאמנים תגיע בהמשך.</p>
+            </div>
+          )}
+          {!peopleSoon && people.length > 0 && (
             <Section title="שחקנים ואנשים">
               {people.map((person) => {
                 const followed = follows.find(
@@ -174,6 +205,7 @@ export default function InterestPicker({
                   <FollowChip
                     key={person.id}
                     label={person.display_he}
+                    meta={<SportMeta catalog={catalog} sport={person.sport} />}
                     followed={Boolean(followed)}
                     starred={Boolean(followed?.starred)}
                     onToggle={() => handleToggle("player", person.id)}

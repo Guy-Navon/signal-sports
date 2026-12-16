@@ -1,23 +1,30 @@
 import React, { useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { searchCatalog, isFollowed } from "@/components/interests/interestsModel";
+import { searchCatalog, isFollowed, sportDisplayName } from "@/components/interests/interestsModel";
 
 const SCOPE_LABELS = { sport: "ענף", competition: "ליגה/טורניר", team: "קבוצה", player: "שחקן" };
 
+// Teams and players carry their sport (#660): "קבוצה · כדורסל".
+function scopeLabel(catalog, scope, item) {
+  const sport = (scope === "team" || scope === "player") ? sportDisplayName(catalog, item.sport) : "";
+  return sport ? `${SCOPE_LABELS[scope]} · ${sport}` : SCOPE_LABELS[scope];
+}
+
 // Global search across ALL selectable catalog items — independent of the
 // disclosure state. Picking a result adds ONLY that scope (no implicit
-// parents; suggestions are the picker's job).
-export default function CatalogSearch({ catalog, follows, onPick }) {
+// parents; suggestions are the picker's job). includePeople=false (onboarding)
+// leaves players out while people are "בקרוב" (#661).
+export default function CatalogSearch({ catalog, follows, onPick, includePeople = true }) {
   const inputId = useId();
   const [query, setQuery] = useState("");
   const results = useMemo(
-    () => searchCatalog(catalog, query),
-    [catalog, query],
+    () => searchCatalog(catalog, query, { includePeople }),
+    [catalog, query, includePeople],
   );
 
   return (
     <div className="sg-catalog-search">
-      <label htmlFor={inputId}>חיפוש קבוצה, ליגה או שחקן</label>
+      <label htmlFor={inputId}>{includePeople ? "חיפוש קבוצה, ליגה או שחקן" : "חיפוש קבוצה או ליגה"}</label>
       <div className="sg-catalog-search__input">
         <Search size={18} aria-hidden="true" />
         <input
@@ -44,7 +51,7 @@ export default function CatalogSearch({ catalog, follows, onPick }) {
               >
                 <bdi dir="auto">{item.display_he}</bdi>
                 <small>
-                  {followed ? "במעקב" : SCOPE_LABELS[scope]}
+                  {followed ? "במעקב" : scopeLabel(catalog, scope, item)}
                 </small>
               </button>
             );

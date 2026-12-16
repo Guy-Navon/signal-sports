@@ -148,6 +148,15 @@ competition follow. Parent scopes may be *suggested* by the UI, never
 auto-created (archetype B — Hapoel TLV bb + IBL without broad basketball —
 depends on this).
 
+**Picker display (#660, frontend only).** Each team chip, and each team or
+player search result, shows its sport: a small glyph plus the Hebrew sport
+name. A club name can exist in two sports (מכבי תל אביב in basketball and
+football), so the sport tells them apart. In **onboarding** the people
+section reads "בקרוב" and search does not offer players, until a real
+people mechanism exists (#661). Player follows stay selectable in the API
+and on the manage page (`/preferences`), so profiles that already follow a
+player keep it and can edit it.
+
 ## Interest-stage process state
 
 `users.interests_completed_at` (nullable ISO string, soft migration) is

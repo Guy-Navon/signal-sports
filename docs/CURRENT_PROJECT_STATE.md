@@ -30,6 +30,7 @@ container, `gh issue list` ([DEPLOYMENT.md](DEPLOYMENT.md) §18).
 | Sources | Walla, Israel Hayom, Ynet, Sport5 (override on; Google News sitemaps since 2026-11-30, #603), ONE (override on since 2026-11-01). English sources off |
 | Corpus | 14,334 articles on the host (2026-12-15 05:22Z), 2026-07 → today (a few from 2026-05/06). `protected_articles` holds 1,549 ids. Retention **off**. Two id-listed corrections applied 2026-12-13 after backups (`backup_20261213T041050Z.db`, `backup_20261213T052237Z.db`): the Cyprus venue row (signing → news, #618) and ynet's Deni/Lillard ranking row (match_result → news, #623) |
 | Telegram push | **Off** since 2026-09-13; last real push 2026-07-24. Push precision was fixed before any re-enable (#618: trade pushes need a completed trade of the followed subject) |
+| Owner analytics | Milestone "Owner analytics" (#673–#676, 2026-12-16): per-reader measurement of visits, screens, card impressions, opens, active time and device (readers told at sign-in + `/privacy`; no screen recording), the admin dashboard **נתונים** (`/analytics`: people, per-person timeline, overview) and a daily summary email (off until `OWNER_DIGEST_TO` is set). Contract: [ANALYTICS.md](ANALYTICS.md) |
 | Real usage | 6 accounts, 10 feedback events ever (one on 2026-12-15, the first since 2026-10-26). The owner logged in from the phone on the host 2026-12-15. The learning loop has no real data |
 | Feed quality | Census gate on stored facts **fails** since 2026-11-18 on feed+ recall (72.5% vs 73.9%) and one extra ≥2-notch gap (#583); shown precision 95.8%; push precision 1/1 since #618. N05 passes (push 7/7) |
 | Open milestones | 10 Live Pilot (6 open), 11 Census #3 (3), 13 Off the owner's machine (12), 15 New UI (0, not closed), 16 Feed with life (7), 17 One story, one card (8). Open PRs: #602 and six Dependabot bumps (#609–#614) |
@@ -204,7 +205,8 @@ reference mock is in [design/2026-11-13-feed-direction/](design/2026-11-13-feed-
 | `/welcome` | onboarding (interests → calibration → feed) | session |
 | `/` | feed | session |
 | `/preferences[/calibration\|learned\|muted]`, `/results`, `/account` | product pages (`/interests`, `/calibration` redirect) | session |
-| `/sources`, `/debug`, `/llm-qa` | ops console | admin |
+| `/privacy` | privacy notice (#673) | public |
+| `/sources`, `/debug`, `/llm-qa`, `/signups`, `/users`, `/analytics` | ops console (owner analytics: [ANALYTICS.md](ANALYTICS.md)) | admin |
 
 **Data modes** (`VITE_DATA_MODE`): `backend` is the real product (same-origin `/api`: nginx on the
 host, the Vite proxy in development; the server decides everything). `local` (the default when unset) renders mock data

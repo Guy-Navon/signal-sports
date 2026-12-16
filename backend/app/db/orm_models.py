@@ -333,6 +333,17 @@ class AnalyticsSessionRow(Base):
     max_position = Column(Integer, nullable=False, default=0)  # deepest feed card seen
 
 
+class OwnerDigestRow(Base):
+    """Owner analytics (#676): one row per Israel day whose summary email was
+    attempted, so the worker sends it once however many cycles run."""
+    __tablename__ = "owner_digests"
+
+    day = Column(String, primary_key=True)             # YYYY-MM-DD, the day summarized
+    status = Column(String, nullable=False)            # sent | failed | no_mailer
+    attempts = Column(Integer, nullable=False, default=0)
+    updated_at = Column(String, nullable=False)
+
+
 class AnalyticsEventRow(Base):
     """Owner analytics (#673): one allow-listed reader action. Client events
     carry their session; server events (follow changes) have none."""

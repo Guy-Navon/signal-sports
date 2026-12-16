@@ -118,6 +118,21 @@ def _club_person(id: str, kind: str, display_he: str, display_en: str, team_id: 
     )
 
 
+def _person(id: str, sport: str, display_he: str, display_en: str, aliases: tuple[str, ...],
+            team_id: Optional[str] = None,
+            memberships: tuple[tuple[str, Optional[str]], ...] = ()) -> TaxonomyEntity:
+    """#661: a followable person (not ``implies_team``). Every alias is word-bounded, as in
+    #259: a raw substring scan finds "מסי" in "מסיבה" and "קיין" in "דוקיין". ``team_id``
+    only when the club is in the taxonomy (abstention otherwise); it is not emitted as an
+    entity, it feeds results and display."""
+    all_aliases = _geresh_variants(*aliases)
+    return TaxonomyEntity(
+        id=id, kind="player", sport=sport, display_he=display_he, display_en=display_en,
+        legacy_name=display_en, aliases=all_aliases, team_id=team_id,
+        memberships=memberships, word_bounded_aliases=all_aliases,
+    )
+
+
 _ALL_ENTITIES: tuple[TaxonomyEntity, ...] = (
     # ══ Israeli basketball — Winner League ═══════════════════════════════════
     _team("team:maccabi_tlv_bb", "basketball", "מכבי תל אביב", "Maccabi Tel Aviv",
@@ -557,6 +572,74 @@ _ALL_ENTITIES: tuple[TaxonomyEntity, ...] = (
         aliases=("ג'יילן ברונסון", "ברונסון", "jalen brunson", "brunson"),
         memberships=(("comp:nba", None),), team_id="team:ny_knicks",
     ),
+
+    # ── Followable people, first batch (#661) ─────────────────────────────────
+    # Chosen from corpus demand (docs/qa/PEOPLE_661.md: headline hits and LLM
+    # rejected mentions, 2026-05-30..12-14), owner-approved 2026-12-16. Current
+    # clubs checked against December headlines; team_id only for clubs in the
+    # taxonomy. Bare names only where the corpus hits are this person; full name
+    # only for "דניאל פרץ" (Dor Peretz, the verb), "ליאל עבדה" ("עבדה" = worked),
+    # "בן שרף", "דני וולף", and Giannis ("יאניס" is also Sfairopoulos).
+    # Israelis abroad (football; clubs not in the taxonomy):
+    _person("player:manor_solomon", "football", "מנור סולומון", "Manor Solomon",
+            ("מנור סולומון", "סולומון", "manor solomon")),
+    _person("player:oscar_gloukh", "football", "אוסקר גלוך", "Oscar Gloukh",
+            ("אוסקר גלוך", "גלוך", "oscar gloukh", "gloukh")),
+    _person("player:daniel_peretz", "football", "דניאל פרץ", "Daniel Peretz",
+            ("דניאל פרץ", "daniel peretz")),
+    _person("player:liel_abada", "football", "ליאל עבדה", "Liel Abada",
+            ("ליאל עבדה", "liel abada")),
+    _person("player:anan_khalaili", "football", "ענאן חלאילי", "Anan Khalaili",
+            ("ענאן חלאילי", "חלאילי", "anan khalaili", "khalaili")),
+    # Israelis abroad (basketball):
+    _person("player:danny_wolf", "basketball", "דני וולף", "Danny Wolf",
+            ("דני וולף", "danny wolf"),
+            team_id="team:brooklyn_nets", memberships=(("comp:nba", None),)),
+    _person("player:ben_saraf", "basketball", "בן שרף", "Ben Saraf",
+            ("בן שרף", "ben saraf"),
+            team_id="team:brooklyn_nets", memberships=(("comp:nba", None),)),
+    # Football stars (clubs not in the taxonomy):
+    _person("player:lionel_messi", "football", "ליונל מסי", "Lionel Messi",
+            ("ליונל מסי", "מסי", "lionel messi", "messi")),
+    _person("player:cristiano_ronaldo", "football", "כריסטיאנו רונאלדו", "Cristiano Ronaldo",
+            ("כריסטיאנו רונאלדו", "רונאלדו", "cristiano ronaldo")),
+    _person("player:kylian_mbappe", "football", "קיליאן אמבפה", "Kylian Mbappe",
+            ("קיליאן אמבפה", "אמבפה", "kylian mbappe", "kylian mbappé", "mbappe", "mbappé")),
+    _person("player:lamine_yamal", "football", "לאמין ימאל", "Lamine Yamal",
+            ("לאמין ימאל", "ימאל", "lamine yamal", "yamal")),
+    _person("player:vinicius_junior", "football", "ויניסיוס ג'וניור", "Vinicius Junior",
+            ("ויניסיוס ג'וניור", "ויניסיוס", "vinicius junior", "vinícius júnior",
+             "vinicius")),
+    _person("player:jude_bellingham", "football", "ג'וד בלינגהאם", "Jude Bellingham",
+            ("ג'וד בלינגהאם", "בלינגהאם", "jude bellingham")),
+    _person("player:harry_kane", "football", "הארי קיין", "Harry Kane",
+            ("הארי קיין", "קיין", "harry kane")),
+    # Basketball stars (NBA, all 30 clubs are in the taxonomy):
+    _person("player:luka_doncic", "basketball", "לוקה דונצ'יץ'", "Luka Doncic",
+            ("לוקה דונצ'יץ'", "דונצ'יץ'", "luka doncic", "luka dončić", "doncic", "dončić"),
+            team_id="team:la_lakers", memberships=(("comp:nba", None),)),
+    _person("player:victor_wembanyama", "basketball", "ויקטור וומבניאמה", "Victor Wembanyama",
+            ("ויקטור וומבניאמה", "וומבניאמה", "וומבי", "victor wembanyama", "wembanyama"),
+            team_id="team:san_antonio_spurs", memberships=(("comp:nba", None),)),
+    _person("player:giannis_antetokounmpo", "basketball", "יאניס אנטטוקומפו",
+            "Giannis Antetokounmpo",
+            ("יאניס אנטטוקומפו", "אנטטוקומפו", "giannis antetokounmpo", "antetokounmpo",
+             "giannis"),
+            team_id="team:miami_heat", memberships=(("comp:nba", None),)),
+    _person("player:nikola_jokic", "basketball", "ניקולה יוקיץ'", "Nikola Jokic",
+            ("ניקולה יוקיץ'", "יוקיץ'", "nikola jokic", "nikola jokić", "jokic", "jokić"),
+            team_id="team:denver_nuggets", memberships=(("comp:nba", None),)),
+    # Tennis (no clubs):
+    _person("player:carlos_alcaraz", "tennis", "קרלוס אלקראס", "Carlos Alcaraz",
+            ("קרלוס אלקראס", "אלקראס", "אלקראז", "אלקאראז", "carlos alcaraz", "alcaraz")),
+    _person("player:alexander_zverev", "tennis", "אלכסנדר זברב", "Alexander Zverev",
+            ("אלכסנדר זברב", "זברב", "alexander zverev", "zverev")),
+    _person("player:jannik_sinner", "tennis", "יאניק סינר", "Jannik Sinner",
+            ("יאניק סינר", "סינר", "jannik sinner")),
+    _person("player:rafael_nadal", "tennis", "רפאל נדאל", "Rafael Nadal",
+            ("רפאל נדאל", "נדאל", "rafael nadal", "nadal")),
+    _person("player:novak_djokovic", "tennis", "נובאק ג'וקוביץ'", "Novak Djokovic",
+            ("נובאק ג'וקוביץ'", "ג'וקוביץ'", "דג'וקוביץ'", "novak djokovic", "djokovic")),
     # Coach link is a data fact (replaces the hardcoded Kattash→Maccabi code rule).
     TaxonomyEntity(
         id="coach:oded_kattash", kind="coach", sport="basketball",

@@ -217,6 +217,23 @@ worktree has no `.venv`: use the main checkout's interpreter):
 backfill or reclassification would attach it to past stories (a July transfer story about a
 player who has since moved). Stored rows keep the facts they were ingested with.
 
+## Followable people (#661 — 2026-12-16)
+
+A first batch of 23 people the user can follow (plain `player` entities, **not**
+`implies_team`: the person is the entity, the club is not implied). Chosen from corpus demand
+and approved by the owner; evidence, alias review and measured effect in
+[docs/qa/PEOPLE_661.md](qa/PEOPLE_661.md). Built with `_person()` in `entities.py`: every alias
+word-bounded, `team_id` only when the club is in the taxonomy (NBA), none for football players
+abroad and tennis players.
+
+- **Same roster duty as #377:** `team_id` is today's club (Giannis moved to Miami). Re-check at
+  each transfer window; never backfill stored rows.
+- **Coaches are not in this batch.** A coach mention is stored as his club, never as himself,
+  so a coach follow matches nothing (`coach:oded_kattash`: 0 of 81 headlines). Fixing that is a
+  classifier change of its own (#661 follow-up).
+- **Known side effect (#663):** a title that names only people no longer takes clubs from the
+  subtitle, so some NBA roundups lose their NBA reach for a league follower.
+
 ## Accepted trade-off (PR 1)
 
 Colloquial bare-"מכבי" headlines meaning Maccabi Tel Aviv lose deterministic

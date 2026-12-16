@@ -11,6 +11,7 @@
     "Baskonia": "team:baskonia",
     "Bayern Munich Basketball": "team:bayern_munich_bb",
     "Beitar Jerusalem": "team:beitar_jlm_fc",
+    "Ben Saraf": "player:ben_saraf",
     "Bnei Herzliya": "team:bnei_herzliya",
     "Bonzie Colson": "player:bonzie_colson",
     "Boston Celtics": "team:boston_celtics",
@@ -24,6 +25,7 @@
     "Dallas Mavericks": "team:dallas_mavericks",
     "Daniel Oturu": "player:dan_oturu",
     "Daniel Theis": "player:daniel_theis",
+    "Danny Wolf": "player:danny_wolf",
     "Deni Avdija": "player:deni_avdija",
     "Denver Nuggets": "team:denver_nuggets",
     "Detroit Pistons": "team:detroit_pistons",
@@ -34,6 +36,7 @@
     "Eugene German": "player:eugene_german",
     "FC Barcelona Basketball": "team:barcelona_bb",
     "Fenerbahce Basketball": "team:fenerbahce_bb",
+    "Giannis Antetokounmpo": "player:giannis_antetokounmpo",
     "Golden State Warriors": "team:golden_state_warriors",
     "Hapoel Beer Sheva": "team:hapoel_beer_sheva_fc",
     "Hapoel Beer Sheva Basketball": "team:hapoel_beer_sheva_bb",
@@ -66,6 +69,7 @@
     "LA Clippers": "team:la_clippers",
     "LeBron James": "player:lebron_james",
     "Los Angeles Lakers": "team:la_lakers",
+    "Luka Doncic": "player:luka_doncic",
     "Maccabi Ashdod": "team:maccabi_ashdod",
     "Maccabi Bnei Raina": "team:maccabi_bnei_raina_fc",
     "Maccabi Haifa": "team:maccabi_haifa_fc",
@@ -83,6 +87,7 @@
     "Minnesota Timberwolves": "team:minnesota_timberwolves",
     "New Orleans Pelicans": "team:new_orleans_pelicans",
     "New York Knicks": "team:ny_knicks",
+    "Nikola Jokic": "player:nikola_jokic",
     "Oded Katash": "coach:oded_kattash",
     "Oklahoma City Thunder": "team:okc_thunder",
     "Olimpia Milano": "team:olimpia_milano",
@@ -111,6 +116,7 @@
     "Utah Jazz": "team:utah_jazz",
     "Valencia Basket": "team:valencia_bb",
     "Vasilije Micic": "player:vasilije_micic",
+    "Victor Wembanyama": "player:victor_wembanyama",
     "Virtus Bologna": "team:virtus_bologna",
     "Washington Wizards": "team:washington_wizards",
     "Will Rayman": "player:will_rayman",
@@ -179,6 +185,12 @@
       "number": null,
       "team_id": "team:hapoel_tlv_bb"
     },
+    "player:ben_saraf": {
+      "display_he": "בן שרף",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:brooklyn_nets"
+    },
     "player:bonzie_colson": {
       "display_he": "בונזי קולסון",
       "kind": "player",
@@ -203,6 +215,12 @@
       "number": null,
       "team_id": "team:maccabi_tlv_bb"
     },
+    "player:danny_wolf": {
+      "display_he": "דני וולף",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:brooklyn_nets"
+    },
     "player:deni_avdija": {
       "display_he": "דני אבדיה",
       "kind": "player",
@@ -220,6 +238,12 @@
       "kind": "player",
       "number": null,
       "team_id": "team:hapoel_tlv_bb"
+    },
+    "player:giannis_antetokounmpo": {
+      "display_he": "יאניס אנטטוקומפו",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:miami_heat"
     },
     "player:iffe_lundberg": {
       "display_he": "איפה לונדברג",
@@ -281,6 +305,18 @@
       "number": null,
       "team_id": "team:la_lakers"
     },
+    "player:luka_doncic": {
+      "display_he": "לוקה דונצ'יץ'",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:la_lakers"
+    },
+    "player:nikola_jokic": {
+      "display_he": "ניקולה יוקיץ'",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:denver_nuggets"
+    },
     "player:oshae_brissett": {
       "display_he": "אושיי בריסט",
       "kind": "player",
@@ -328,6 +364,12 @@
       "kind": "player",
       "number": null,
       "team_id": "team:hapoel_tlv_bb"
+    },
+    "player:victor_wembanyama": {
+      "display_he": "ויקטור וומבניאמה",
+      "kind": "player",
+      "number": null,
+      "team_id": "team:san_antonio_spurs"
     },
     "player:will_rayman": {
       "display_he": "וויל ריימן",

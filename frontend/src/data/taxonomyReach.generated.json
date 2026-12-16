@@ -139,11 +139,23 @@
       "memberships": [],
       "sport": "basketball"
     },
+    "player:alexander_zverev": {
+      "kind": "player",
+      "legacy_name": "Alexander Zverev",
+      "memberships": [],
+      "sport": "tennis"
+    },
     "player:amir_coffey": {
       "kind": "player",
       "legacy_name": "Amir Coffey",
       "memberships": [],
       "sport": "basketball"
+    },
+    "player:anan_khalaili": {
+      "kind": "player",
+      "legacy_name": "Anan Khalaili",
+      "memberships": [],
+      "sport": "football"
     },
     "player:antonio_blakeney": {
       "kind": "player",
@@ -155,6 +167,14 @@
       "kind": "player",
       "legacy_name": "Bar Timor",
       "memberships": [],
+      "sport": "basketball"
+    },
+    "player:ben_saraf": {
+      "kind": "player",
+      "legacy_name": "Ben Saraf",
+      "memberships": [
+        "comp:nba"
+      ],
       "sport": "basketball"
     },
     "player:bonzie_colson": {
@@ -169,16 +189,42 @@
       "memberships": [],
       "sport": "basketball"
     },
+    "player:carlos_alcaraz": {
+      "kind": "player",
+      "legacy_name": "Carlos Alcaraz",
+      "memberships": [],
+      "sport": "tennis"
+    },
+    "player:cristiano_ronaldo": {
+      "kind": "player",
+      "legacy_name": "Cristiano Ronaldo",
+      "memberships": [],
+      "sport": "football"
+    },
     "player:dan_oturu": {
       "kind": "player",
       "legacy_name": "Daniel Oturu",
       "memberships": [],
       "sport": "basketball"
     },
+    "player:daniel_peretz": {
+      "kind": "player",
+      "legacy_name": "Daniel Peretz",
+      "memberships": [],
+      "sport": "football"
+    },
     "player:daniel_theis": {
       "kind": "player",
       "legacy_name": "Daniel Theis",
       "memberships": [],
+      "sport": "basketball"
+    },
+    "player:danny_wolf": {
+      "kind": "player",
+      "legacy_name": "Danny Wolf",
+      "memberships": [
+        "comp:nba"
+      ],
       "sport": "basketball"
     },
     "player:deni_avdija": {
@@ -200,6 +246,20 @@
       "legacy_name": "Eugene German",
       "memberships": [],
       "sport": "basketball"
+    },
+    "player:giannis_antetokounmpo": {
+      "kind": "player",
+      "legacy_name": "Giannis Antetokounmpo",
+      "memberships": [
+        "comp:nba"
+      ],
+      "sport": "basketball"
+    },
+    "player:harry_kane": {
+      "kind": "player",
+      "legacy_name": "Harry Kane",
+      "memberships": [],
+      "sport": "football"
     },
     "player:iffe_lundberg": {
       "kind": "player",
@@ -227,6 +287,12 @@
       ],
       "sport": "basketball"
     },
+    "player:jannik_sinner": {
+      "kind": "player",
+      "legacy_name": "Jannik Sinner",
+      "memberships": [],
+      "sport": "tennis"
+    },
     "player:jaylen_hoard": {
       "kind": "player",
       "legacy_name": "Jaylen Hoard",
@@ -245,6 +311,12 @@
       "memberships": [],
       "sport": "basketball"
     },
+    "player:jude_bellingham": {
+      "kind": "player",
+      "legacy_name": "Jude Bellingham",
+      "memberships": [],
+      "sport": "football"
+    },
     "player:keaton_wallace": {
       "kind": "player",
       "legacy_name": "Keaton Wallace",
@@ -257,6 +329,18 @@
       "memberships": [],
       "sport": "basketball"
     },
+    "player:kylian_mbappe": {
+      "kind": "player",
+      "legacy_name": "Kylian Mbappe",
+      "memberships": [],
+      "sport": "football"
+    },
+    "player:lamine_yamal": {
+      "kind": "player",
+      "legacy_name": "Lamine Yamal",
+      "memberships": [],
+      "sport": "football"
+    },
     "player:lebron_james": {
       "kind": "player",
       "legacy_name": "LeBron James",
@@ -265,11 +349,63 @@
       ],
       "sport": "basketball"
     },
+    "player:liel_abada": {
+      "kind": "player",
+      "legacy_name": "Liel Abada",
+      "memberships": [],
+      "sport": "football"
+    },
+    "player:lionel_messi": {
+      "kind": "player",
+      "legacy_name": "Lionel Messi",
+      "memberships": [],
+      "sport": "football"
+    },
+    "player:luka_doncic": {
+      "kind": "player",
+      "legacy_name": "Luka Doncic",
+      "memberships": [
+        "comp:nba"
+      ],
+      "sport": "basketball"
+    },
+    "player:manor_solomon": {
+      "kind": "player",
+      "legacy_name": "Manor Solomon",
+      "memberships": [],
+      "sport": "football"
+    },
+    "player:nikola_jokic": {
+      "kind": "player",
+      "legacy_name": "Nikola Jokic",
+      "memberships": [
+        "comp:nba"
+      ],
+      "sport": "basketball"
+    },
+    "player:novak_djokovic": {
+      "kind": "player",
+      "legacy_name": "Novak Djokovic",
+      "memberships": [],
+      "sport": "tennis"
+    },
+    "player:oscar_gloukh": {
+      "kind": "player",
+      "legacy_name": "Oscar Gloukh",
+      "memberships": [],
+      "sport": "football"
+    },
     "player:oshae_brissett": {
       "kind": "player",
       "legacy_name": "Oshae Brissett",
       "memberships": [],
       "sport": "basketball"
+    },
+    "player:rafael_nadal": {
+      "kind": "player",
+      "legacy_name": "Rafael Nadal",
+      "memberships": [],
+      "sport": "tennis"
     },
     "player:roman_sorkin": {
       "kind": "player",
@@ -312,6 +448,20 @@
       "legacy_name": "Vasilije Micic",
       "memberships": [],
       "sport": "basketball"
+    },
+    "player:victor_wembanyama": {
+      "kind": "player",
+      "legacy_name": "Victor Wembanyama",
+      "memberships": [
+        "comp:nba"
+      ],
+      "sport": "basketball"
+    },
+    "player:vinicius_junior": {
+      "kind": "player",
+      "legacy_name": "Vinicius Junior",
+      "memberships": [],
+      "sport": "football"
     },
     "player:will_rayman": {
       "kind": "player",
@@ -983,8 +1133,10 @@
   "legacy_name_to_id": {
     "AS Monaco Basketball": "team:monaco_bb",
     "ASVEL Villeurbanne": "team:asvel",
+    "Alexander Zverev": "player:alexander_zverev",
     "Amir Coffey": "player:amir_coffey",
     "Anadolu Efes": "team:anadolu_efes",
+    "Anan Khalaili": "player:anan_khalaili",
     "Antonio Blakeney": "player:antonio_blakeney",
     "Arik Shtilman": "exec:arik_shtilman",
     "Atlanta Hawks": "team:atlanta_hawks",
@@ -992,19 +1144,24 @@
     "Baskonia": "team:baskonia",
     "Bayern Munich Basketball": "team:bayern_munich_bb",
     "Beitar Jerusalem": "team:beitar_jlm_fc",
+    "Ben Saraf": "player:ben_saraf",
     "Bnei Herzliya": "team:bnei_herzliya",
     "Bonzie Colson": "player:bonzie_colson",
     "Boston Celtics": "team:boston_celtics",
     "Brooklyn Nets": "team:brooklyn_nets",
     "Bruno Caboclo": "player:bruno_caboclo",
     "Buducnost": "team:buducnost_bb",
+    "Carlos Alcaraz": "player:carlos_alcaraz",
     "Charlotte Hornets": "team:charlotte_hornets",
     "Chicago Bulls": "team:chicago_bulls",
     "Cleveland Cavaliers": "team:cleveland_cavaliers",
+    "Cristiano Ronaldo": "player:cristiano_ronaldo",
     "Crvena Zvezda": "team:crvena_zvezda_bb",
     "Dallas Mavericks": "team:dallas_mavericks",
     "Daniel Oturu": "player:dan_oturu",
+    "Daniel Peretz": "player:daniel_peretz",
     "Daniel Theis": "player:daniel_theis",
+    "Danny Wolf": "player:danny_wolf",
     "Deni Avdija": "player:deni_avdija",
     "Denver Nuggets": "team:denver_nuggets",
     "Detroit Pistons": "team:detroit_pistons",
@@ -1015,6 +1172,7 @@
     "Eugene German": "player:eugene_german",
     "FC Barcelona Basketball": "team:barcelona_bb",
     "Fenerbahce Basketball": "team:fenerbahce_bb",
+    "Giannis Antetokounmpo": "player:giannis_antetokounmpo",
     "Golden State Warriors": "team:golden_state_warriors",
     "Hapoel Beer Sheva": "team:hapoel_beer_sheva_fc",
     "Hapoel Beer Sheva Basketball": "team:hapoel_beer_sheva_bb",
@@ -1029,6 +1187,7 @@
     "Hapoel Jerusalem Football": "team:hapoel_jlm_fc",
     "Hapoel Tel Aviv Basketball": "team:hapoel_tlv_bb",
     "Hapoel Tel Aviv Football": "team:hapoel_tlv_fc",
+    "Harry Kane": "player:harry_kane",
     "Houston Rockets": "team:houston_rockets",
     "Iffe Lundberg": "player:iffe_lundberg",
     "Indiana Pacers": "team:indiana_pacers",
@@ -1038,15 +1197,22 @@
     "Ishmail Wainright": "player:ishmail_wainright",
     "Jacob Toppin": "player:jacob_toppin",
     "Jalen Brunson": "player:jalen_brunson",
+    "Jannik Sinner": "player:jannik_sinner",
     "Jason Levin": "exec:jason_levin",
     "Jaylen Hoard": "player:jaylen_hoard",
     "Jimmy Clark III": "player:jimmy_clark",
     "John DiBartolomeo": "player:john_dibartolomeo",
+    "Jude Bellingham": "player:jude_bellingham",
     "Keaton Wallace": "player:keaton_wallace",
     "Khadeen Carrington": "player:khadeen_carrington",
+    "Kylian Mbappe": "player:kylian_mbappe",
     "LA Clippers": "team:la_clippers",
+    "Lamine Yamal": "player:lamine_yamal",
     "LeBron James": "player:lebron_james",
+    "Liel Abada": "player:liel_abada",
+    "Lionel Messi": "player:lionel_messi",
     "Los Angeles Lakers": "team:la_lakers",
+    "Luka Doncic": "player:luka_doncic",
     "Maccabi Ashdod": "team:maccabi_ashdod",
     "Maccabi Bnei Raina": "team:maccabi_bnei_raina_fc",
     "Maccabi Haifa": "team:maccabi_haifa_fc",
@@ -1058,17 +1224,21 @@
     "Maccabi Ramat Gan": "team:maccabi_ramat_gan",
     "Maccabi Tel Aviv Basketball": "team:maccabi_tlv_bb",
     "Maccabi Tel Aviv Football": "team:maccabi_tlv_fc",
+    "Manor Solomon": "player:manor_solomon",
     "Memphis Grizzlies": "team:memphis_grizzlies",
     "Miami Heat": "team:miami_heat",
     "Milwaukee Bucks": "team:milwaukee_bucks",
     "Minnesota Timberwolves": "team:minnesota_timberwolves",
     "New Orleans Pelicans": "team:new_orleans_pelicans",
     "New York Knicks": "team:ny_knicks",
+    "Nikola Jokic": "player:nikola_jokic",
+    "Novak Djokovic": "player:novak_djokovic",
     "Oded Katash": "coach:oded_kattash",
     "Oklahoma City Thunder": "team:okc_thunder",
     "Olimpia Milano": "team:olimpia_milano",
     "Olympiacos Basketball": "team:olympiacos_bb",
     "Orlando Magic": "team:orlando_magic",
+    "Oscar Gloukh": "player:oscar_gloukh",
     "Oshae Brissett": "player:oshae_brissett",
     "Panathinaikos Basketball": "team:panathinaikos_bb",
     "Paris Basketball": "team:paris_bb",
@@ -1076,6 +1246,7 @@
     "Philadelphia 76ers": "team:philadelphia_76ers",
     "Phoenix Suns": "team:phoenix_suns",
     "Portland Trail Blazers": "team:portland_blazers",
+    "Rafael Nadal": "player:rafael_nadal",
     "Real Madrid Basketball": "team:real_madrid_bb",
     "Recanati family": "exec:recanati_family",
     "Richard Dietz": "exec:richard_dietz",
@@ -1092,6 +1263,8 @@
     "Utah Jazz": "team:utah_jazz",
     "Valencia Basket": "team:valencia_bb",
     "Vasilije Micic": "player:vasilije_micic",
+    "Victor Wembanyama": "player:victor_wembanyama",
+    "Vinicius Junior": "player:vinicius_junior",
     "Virtus Bologna": "team:virtus_bologna",
     "Washington Wizards": "team:washington_wizards",
     "Will Rayman": "player:will_rayman",

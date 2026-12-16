@@ -339,6 +339,9 @@ def confirm_registration(
     session.execute(delete(PendingRegistrationRow).where(PendingRegistrationRow.email == email))
     session.commit()
     session.refresh(user)
+    from app.services import signup_decision_email
+
+    signup_decision_email.notify_if_queued(user)
     raw_token, auth_session = auth_service.create_session(session, user, user_agent=user_agent)
     return user, raw_token, auth_session
 

@@ -134,3 +134,64 @@ def test_the_shell_fallback_also_notifies_on_apply_only(client):
 def test_html_escapes_the_link():
     message = signup_decision_email.approval_email("a@example.com", 'https://x.test/"><b>')
     assert '"><b>' not in message.html
+
+
+# ── #670: "request received" when a signup enters the queue ──────────────────
+
+RECEIVED = "התקבלה"
+
+
+def _received_to(email):
+    return [m for m in _sent_to(email) if RECEIVED in m.text]
+
+
+def test_a_password_signup_into_the_queue_gets_one_request_received_email(client):
+    from fastapi.testclient import TestClient
+
+    mailer.MEMORY_OUTBOX.clear()
+    email = f"queued-{uuid.uuid4().hex[:8]}@example.com"
+    assert signup_and_verify(TestClient(client.app), email, PASSWORD).status_code == 200
+
+    [message] = _received_to(email)
+    assert "בקשת ההצטרפות" in message.subject
+    assert 'dir="rtl"' in message.html
+    for body in (message.text, message.html):
+        assert "גיא" not in body and "Guy" not in body
+
+
+def test_a_google_signup_into_the_queue_gets_the_email_too(client):
+    from app.services import google_oauth
+
+    mailer.MEMORY_OUTBOX.clear()
+    email = f"g-{uuid.uuid4().hex[:8]}@gmail.com"
+    with SessionLocal() as session:
+        user, _token = google_oauth.sign_in(
+            session, {"sub": f"sub-{uuid.uuid4().hex}", "email": email, "email_verified": True},
+            user_agent=None)
+        assert user.approval_status == "pending"
+    assert len(_received_to(email)) == 1
+
+
+def test_an_account_that_skips_the_queue_gets_no_request_received_email(client, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    mailer.MEMORY_OUTBOX.clear()
+    email = f"invited-{uuid.uuid4().hex[:8]}@example.com"
+    monkeypatch.setenv("AUTH_SIGNUP_ALLOWED_EMAILS", email)
+    assert signup_and_verify(TestClient(client.app), email, PASSWORD).status_code == 200
+    assert _received_to(email) == []
+
+
+def test_a_failed_request_received_email_does_not_block_the_signup(client, monkeypatch):
+    from app.services import google_oauth
+
+    def boom(self, message):
+        raise mailer.MailDeliveryError("SMTPServerDisconnected")
+
+    monkeypatch.setattr(mailer.MemoryMailer, "send", boom)
+    email = f"g-{uuid.uuid4().hex[:8]}@gmail.com"
+    with SessionLocal() as session:
+        user, token = google_oauth.sign_in(
+            session, {"sub": f"sub-{uuid.uuid4().hex}", "email": email, "email_verified": True},
+            user_agent=None)
+        assert user.approval_status == "pending" and token

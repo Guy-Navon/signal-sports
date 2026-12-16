@@ -1,4 +1,4 @@
-"""Owner approval of self-service signups (#653).
+"""Owner approval of self-service signups (#653) and the read-only users screen.
 
 Mounted under /api with the admin include dependency (app.main), so every
 route here is admin-only; mutations also pass the CSRF middleware.
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.security_deps import require_admin
 from app.db.database import get_session
 from app.db.orm_models import ProfileRow, UserIdentityRow, UserRow
-from app.services import auth_service, signup_decision_email
+from app.services import admin_users, auth_service, signup_decision_email
 
 router = APIRouter()
 
@@ -101,3 +101,43 @@ def reject_signup(
     admin=Depends(require_admin),
 ):
     return _decide(session, user_id, False, admin)
+
+
+class FollowItem(BaseModel):
+    scope: str
+    target_id: str
+    name: str
+
+
+class UserItem(BaseModel):
+    id: str
+    email: str | None
+    display_name: str | None
+    role: str
+    created_at: str
+    approval_status: str
+    google: bool
+    email_verified: bool
+    onboarding_completed_at: str | None
+    interests_completed_at: str | None
+    last_login_at: str | None
+    last_seen_at: str | None
+    active_sessions: int
+    last_feed_view_at: str | None
+    active_days_7: int
+    active_days_30: int
+    feed_views_30: int
+    follows: List[FollowItem]
+
+
+class UserList(BaseModel):
+    total: int
+    items: List[UserItem]
+
+
+@router.get("/admin/users", response_model=UserList)
+def list_users(session: Session = Depends(get_session)):
+    """Every account with onboarding, follows and last activity. Read-only."""
+    rows = admin_users.list_users(session, now=auth_service.utc_now())
+    items = [UserItem.model_validate(r, from_attributes=True) for r in rows]
+    return UserList(total=len(items), items=items)

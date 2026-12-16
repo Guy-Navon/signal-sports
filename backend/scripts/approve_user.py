@@ -9,7 +9,8 @@ GUARDED, in the repository's convention:
   * only an account that entered the queue (a self-service signup) and holds
     role=user can be decided: admins, demo fixtures and accounts created before
     the gate are refused and left unchanged;
-  * rejecting ends the account's sessions; an approval can be reversed.
+  * rejecting ends the account's sessions; an approval can be reversed;
+  * an applied change emails the user the decision (#667), like the console.
 
 It acts on the database DATABASE_URL points at (backend/.env is loaded the same
 way the API loads it). Never run it against a database you did not mean.
@@ -71,8 +72,12 @@ def run(
         out(f"DRY RUN: would {verb} {user.email} ({user.id}), now {user.approval_status}. "
             "Re-run with --apply to write.")
         return 0
-    decided = auth_service.decide_signup(session, user_id=user.id, approve=not reject, admin=None)
-    out(f"APPLIED: {decided.email} ({decided.id}) is now {decided.approval_status}.")
+    from app.services import signup_decision_email
+
+    decided, notification = signup_decision_email.decide_and_notify(
+        session, user_id=user.id, approve=not reject, admin=None)
+    out(f"APPLIED: {decided.email} ({decided.id}) is now {decided.approval_status}; "
+        f"email: {notification}.")
     return 0
 
 

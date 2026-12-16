@@ -27,11 +27,26 @@ export function signupMethodLabel(item) {
   return item.email_verified_method === "link" ? "סיסמה + מייל" : "סיסמה";
 }
 
+// What the admin learns after a decision about the user's email (#667). The
+// decision always stands; the email is a courtesy that can fail.
+const DECIDED_LABELS = { approved: "אושר/ה", rejected: "נדחה/תה" };
+const NOT_SENT_REASONS = { not_sent: "שגיאת שליחה", no_mailer: "לא מוגדר שירות מייל" };
+
+export function decisionNotice(decided) {
+  const who = decided.email || "החשבון";
+  const verb = DECIDED_LABELS[decided.approval_status] ?? decided.approval_status;
+  if (decided.notification === "sent") return { tone: "info", text: `${who} ${verb} ונשלח מייל.` };
+  const reason = NOT_SENT_REASONS[decided.notification];
+  if (reason) return { tone: "warn", text: `${who} ${verb}, אבל המייל לא נשלח (${reason}).` };
+  return null;
+}
+
 export default function Signups() {
   const [status, setStatus] = useState("pending");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -49,8 +64,9 @@ export default function Signups() {
   async function decide(item, approve) {
     if (!approve && !window.confirm(`לדחות את ${item.email}?`)) return;
     setBusyId(item.id);
+    setNotice(null);
     try {
-      await decideSignup(item.id, approve);
+      setNotice(decisionNotice(await decideSignup(item.id, approve)));
       await load();
     } catch (err) {
       setError(err.message);
@@ -71,6 +87,7 @@ export default function Signups() {
         onStatus={setStatus}
         data={data}
         error={error}
+        notice={notice}
         busyId={busyId}
         onRefresh={load}
         onDecide={decide}
@@ -79,7 +96,7 @@ export default function Signups() {
   );
 }
 
-export function SignupsList({ status, onStatus, data, error, busyId, onRefresh, onDecide }) {
+export function SignupsList({ status, onStatus, data, error, notice = null, busyId, onRefresh, onDecide }) {
   const items = data?.items ?? [];
   return (
     <SectionCard
@@ -106,6 +123,11 @@ export function SignupsList({ status, onStatus, data, error, busyId, onRefresh, 
         ))}
       </div>
       {error && <div className={consoleAlert("error")}>{error}</div>}
+      {notice && (
+        <div role="status" data-testid="signups-notice" className={consoleAlert(notice.tone, "mb-3")}>
+          {notice.text}
+        </div>
+      )}
       {data && items.length === 0 && (
         <p className="text-sm text-text-dim" data-testid="signups-empty">אין בקשות.</p>
       )}

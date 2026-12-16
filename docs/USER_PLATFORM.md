@@ -188,6 +188,14 @@ They are separate tables; identity concerns never enter `profiles`.
   (lists the queue; dry run by default). Only queued `role=user` accounts can be decided
   (409 otherwise), so an admin, a demo fixture or a pre-gate account cannot be locked out
   there. Rejecting ends the account's sessions; a rejected account can be approved later.
+  **Decision email (#667)**: after the decision commits, and only when the state changed,
+  the user gets an email (`app/services/signup_decision_email.py`): approval says the
+  account is open and links to `APP_PUBLIC_URL`; rejection says politely that there is no
+  room right now. Both are system messages from Signal Sports, signed by no person. Mail
+  never blocks or undoes a decision: the decision response carries
+  `notification: sent | not_sent | no_mailer | unchanged`, the console shows it, and
+  `approve_user.py --apply` prints it. Logs carry the recipient's domain only.
+  `tests/test_signup_decision_email.py` covers it.
   The suite pins the flag off (`tests/conftest.py`); `tests/test_signup_approval.py` and
   the pending row of `tests/test_authz_inventory.py` cover it.
 - **Deployment mode (#265)**: `DEPLOY_ENV` (`app/core/deploy_mode.py`), checked by the API
@@ -679,6 +687,9 @@ bodies. Later auth work (email verification, Google sign-in, password reset) is 
 the changelog below.
 
 ## Changelog
+
+- 2026-12-16 — #667: the user is emailed when the owner approves or rejects their signup;
+  a mail failure never blocks the decision, and the console says whether it went out.
 
 - 2026-12-15 — #653: owner approval of self-service signups. Open signup creates a
   *pending* account that can use nothing until an admin approves it (console `/signups`,

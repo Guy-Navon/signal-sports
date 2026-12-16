@@ -291,6 +291,16 @@ export function getAdminUsers() {
   return apiFetch("/api/admin/users");
 }
 
+// ── Owner analytics dashboard (#674, #675), admin only ──────────────────────
+
+export function getAnalyticsPeople(days = 30) {
+  return apiFetch(`/api/admin/analytics/people?days=${encodeURIComponent(days)}`);
+}
+
+export function getAnalyticsPerson(userId, days = 30) {
+  return apiFetch(`/api/admin/analytics/people/${encodeURIComponent(userId)}?days=${encodeURIComponent(days)}`);
+}
+
 export function getAuthSession() {
   return apiFetch("/api/auth/session");
 }

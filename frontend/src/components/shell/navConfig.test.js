@@ -24,7 +24,7 @@ describe("navConfig", () => {
     });
 
     it("keeps all ops routes", () => {
-      expect(OPS_NAV_ITEMS.map((i) => i.path)).toEqual(["/sources", "/debug", "/llm-qa", "/signups", "/users"]);
+      expect(OPS_NAV_ITEMS.map((i) => i.path)).toEqual(["/sources", "/debug", "/llm-qa", "/signups", "/users", "/analytics"]);
     });
 
     it("every item has a Hebrew-first label and an icon", () => {
@@ -91,7 +91,7 @@ describe("navConfig", () => {
 
     it("ops area shows ops items plus a back-to-feed entry", () => {
       const paths = getMobileNavItems("ops", true).map((i) => i.path);
-      expect(paths).toEqual(["/sources", "/debug", "/llm-qa", "/signups", "/users", "/"]);
+      expect(paths).toEqual(["/sources", "/debug", "/llm-qa", "/signups", "/users", "/analytics", "/"]);
     });
 
     it("ops area respects the llm-qa backend gate", () => {

@@ -56,6 +56,7 @@ Disallow: /
 		not path /api/admin/signups
 		not path /api/admin/signups/*
 		not path /api/admin/users
+		not path /api/admin/analytics/*
 	}
 	# Ops inside an otherwise public prefix.
 	@ops path /api/results/sync /api/results/sync/*

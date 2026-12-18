@@ -444,30 +444,34 @@ function ImportantStory({ item, localScoredArticles, now, readOnly, league, arri
       </span>
       <RowMark mark={mark} className="sg-important__mark" />
       <Headline story={story} className="sg-important__title" />
-      {dek.open && (
-        // The toggle controls this block: the subtitle and/or the reason (#681).
-        <div id={dek.id} className="sg-important__more">
-          {dek.text && (
-            <p className="sg-dek" dir="auto">
-              {dek.text}
-            </p>
-          )}
-          <WhyLine item={item} />
-        </div>
-      )}
-      <p className="sg-meta">
-        {mark && (
-          <>
-            <TeamChip mark={mark} />
-            <Dot />
-          </>
+      {/* The body takes the card's free height, so the feedback actions of
+          every card in the row share one line (#682). */}
+      <div className="sg-important__body">
+        {dek.open && (
+          // The toggle controls this block: the subtitle and/or the reason (#681).
+          <div id={dek.id} className="sg-important__more">
+            {dek.text && (
+              <p className="sg-dek" dir="auto">
+                {dek.text}
+              </p>
+            )}
+            <WhyLine item={item} />
+          </div>
         )}
-        <SourceNames story={story} disclosure={disclosure} />
-        {story.timestamp && <Dot />}
-        <Time value={story.timestamp} now={now} />
-        <DekToggle dek={dek} />
-      </p>
-      <ClusterMembers story={story} now={now} disclosure={disclosure} />
+        <p className="sg-meta">
+          {mark && (
+            <>
+              <TeamChip mark={mark} />
+              <Dot />
+            </>
+          )}
+          <SourceNames story={story} disclosure={disclosure} />
+          {story.timestamp && <Dot />}
+          <Time value={story.timestamp} now={now} />
+          <DekToggle dek={dek} />
+        </p>
+        <ClusterMembers story={story} now={now} disclosure={disclosure} />
+      </div>
       <Feedback story={story} surface={surface} className="sg-acts--quiet" />
     </article>
   );

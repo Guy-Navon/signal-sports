@@ -584,6 +584,7 @@ it("an important card shows 'למה אצלך' only once opened", () => {
   const view = render([story("lead", "push"), withSubtitle(story("imp", "high_feed"), "משנה imp")]);
   const [card] = byClass(view.root, "sg-important__item");
   expect(whyIn(card)).toHaveLength(0);
+  expect(byClass(card, "sg-dek-toggle")[0].props["aria-label"]).toBe("הצג פרטים");
   act(() => byClass(card, "sg-dek-toggle")[0].props.onClick());
   expect(byClass(card, "sg-dek")).toHaveLength(1);
   expect(whyIn(card)).toHaveLength(1);

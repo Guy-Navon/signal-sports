@@ -257,8 +257,8 @@ function useDek(item, { withWhy = false } = {}) {
 
 function DekToggle({ dek }) {
   if (!dek.canOpen) return null;
-  // A subtitle is what opens, unless only the reason does (#681).
-  const what = dek.text ? "כותרת משנה" : "פרטים";
+  // Only a subtitle opens, or more than that (the reason, #681).
+  const what = dek.text && !dek.why ? "כותרת משנה" : "פרטים";
   const label = `${dek.open ? "הסתר" : "הצג"} ${what}`;
   return (
     <button

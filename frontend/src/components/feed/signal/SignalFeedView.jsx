@@ -224,13 +224,21 @@ function useDisclosure() {
  */
 const INTERACTIVE = "a, button, input, select, textarea, label, [role='button']";
 
-function useDek(item) {
+/**
+ * @param {any} item
+ * @param {{ withWhy?: boolean }} [options] withWhy: opening the card also shows
+ *   "למה אצלך" (#681, the important row), so a card with a reason but no
+ *   subtitle can be opened too.
+ */
+function useDek(item, { withWhy = false } = {}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const text = (item.subtitle ?? "").trim() || null;
+  const why = withWhy && Boolean(deskVoiceView({ reason: item.score?.reasonHe }));
+  const canOpen = Boolean(text) || why;
   const toggle = () => setOpen((value) => !value);
   const onCardClick = (event) => {
-    if (!text) return;
+    if (!canOpen) return;
     if (event?.target?.closest?.(INTERACTIVE)) return;
     // Selecting text to copy it is not a request to open the subtitle.
     if (typeof window !== "undefined" && String(window.getSelection?.() ?? "")) return;
@@ -238,23 +246,28 @@ function useDek(item) {
   };
   return {
     text,
-    open: Boolean(text) && open,
+    why,
+    canOpen,
+    open: canOpen && open,
     id,
     toggle,
-    cardProps: text ? { onClick: onCardClick, "data-dek": open ? "open" : "closed" } : {},
+    cardProps: canOpen ? { onClick: onCardClick, "data-dek": open ? "open" : "closed" } : {},
   };
 }
 
 function DekToggle({ dek }) {
-  if (!dek.text) return null;
+  if (!dek.canOpen) return null;
+  // Only a subtitle opens, or more than that (the reason, #681).
+  const what = dek.text && !dek.why ? "כותרת משנה" : "פרטים";
+  const label = `${dek.open ? "הסתר" : "הצג"} ${what}`;
   return (
     <button
       type="button"
       className="sg-dek-toggle"
       aria-expanded={dek.open}
       aria-controls={dek.open ? dek.id : undefined}
-      aria-label={dek.open ? "הסתר כותרת משנה" : "הצג כותרת משנה"}
-      title={dek.open ? "הסתר כותרת משנה" : "הצג כותרת משנה"}
+      aria-label={label}
+      title={label}
       onClick={dek.toggle}
     >
       <ChevronDown size={16} aria-hidden="true" />
@@ -263,7 +276,7 @@ function DekToggle({ dek }) {
 }
 
 function Dek({ dek, className = "" }) {
-  if (!dek.open) return null;
+  if (!dek.open || !dek.text) return null;
   return (
     <p id={dek.id} className={cn("sg-dek", className)} dir="auto">
       {dek.text}
@@ -409,7 +422,7 @@ function ImportantStory({ item, localScoredArticles, now, readOnly, league, arri
   const story = useStory(item, localScoredArticles);
   const surface = useSurface(readOnly);
   const disclosure = useDisclosure();
-  const dek = useDek(item);
+  const dek = useDek(item, { withWhy: true });
   const mark = useTeamMark(item);
   return (
     <article
@@ -431,7 +444,17 @@ function ImportantStory({ item, localScoredArticles, now, readOnly, league, arri
       </span>
       <RowMark mark={mark} className="sg-important__mark" />
       <Headline story={story} className="sg-important__title" />
-      <Dek dek={dek} />
+      {dek.open && (
+        // The toggle controls this block: the subtitle and/or the reason (#681).
+        <div id={dek.id} className="sg-important__more">
+          {dek.text && (
+            <p className="sg-dek" dir="auto">
+              {dek.text}
+            </p>
+          )}
+          <WhyLine item={item} />
+        </div>
+      )}
       <p className="sg-meta">
         {mark && (
           <>

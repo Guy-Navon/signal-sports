@@ -577,6 +577,41 @@ it("important, brief and latest items offer the subtitle too", () => {
   }
 });
 
+// #681: an opened important card also says why it is here.
+const whyIn = (node) => byClass(node, "sg-why");
+
+it("an important card shows 'למה אצלך' only once opened", () => {
+  const view = render([story("lead", "push"), withSubtitle(story("imp", "high_feed"), "משנה imp")]);
+  const [card] = byClass(view.root, "sg-important__item");
+  expect(whyIn(card)).toHaveLength(0);
+  act(() => byClass(card, "sg-dek-toggle")[0].props.onClick());
+  expect(byClass(card, "sg-dek")).toHaveLength(1);
+  expect(whyIn(card)).toHaveLength(1);
+  expect(JSON.stringify(view.toJSON())).toContain("למה אצלך");
+  act(() => card.props.onClick(plainClick));
+  expect(whyIn(card)).toHaveLength(0);
+});
+
+it("an important card with a reason but no subtitle can still be opened for the reason", () => {
+  const view = render([story("lead", "push"), story("imp", "high_feed")]);
+  const [card] = byClass(view.root, "sg-important__item");
+  const [toggle] = byClass(card, "sg-dek-toggle");
+  expect(toggle.props["aria-label"]).toBe("הצג פרטים");
+  act(() => toggle.props.onClick());
+  expect(whyIn(card)).toHaveLength(1);
+  expect(byClass(card, "sg-dek")).toHaveLength(0);
+});
+
+it("an important card with neither subtitle nor reason has nothing to open", () => {
+  const item = story("imp", "high_feed");
+  item.score.reasonHe = null;
+  const view = render([story("lead", "push"), item]);
+  const [card] = byClass(view.root, "sg-important__item");
+  expect(byClass(card, "sg-dek-toggle")).toHaveLength(0);
+  act(() => card.props.onClick?.(plainClick));
+  expect(whyIn(card)).toHaveLength(0);
+});
+
 // ── Team mark (#592) ─────────────────────────────────────────────────────────
 
 function withEntities(item, entities) {

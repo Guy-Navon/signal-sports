@@ -250,6 +250,8 @@
   padding-inline: 20px;
   border-inline-start: 1px solid var(--sg-line);
 }
+/* No actions (read-only demo, or no feedback id): no empty last row and its gap (#685). */
+.sg-important__item:not(:has(> .sg-acts)) { grid-template-rows: auto auto 1fr; }
 
 /* Tags span the item; the jersey sits beside the headline (row 2); the rest
    follow in the headline's column. */

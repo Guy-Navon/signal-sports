@@ -90,9 +90,10 @@ that did not write the code:
    code. Post exactly one review on the PR with `gh pr review N --comment --body-file …`
    (GitHub rejects approve/request-changes on your own PR). Start the body with
    `Reviewed SHA: <sha>`, list what you checked, then numbered findings (file:line, failure
-   scenario, severity: **material** = a §4 blocker or in-scope fix that must land before
-   merge; **nit** = optional or a follow-up), and end with one line:
-   `VERDICT: NO MATERIAL FINDINGS` or `VERDICT: CHANGES NEEDED`. Do not edit code."*
+   scenario, severity: **material** = a `signal-pr-merge` §4 blocker, or an in-scope improvement
+   you judge must land before merge; **nit** = optional or a non-blocking follow-up), and end with one line:
+   `VERDICT: NO MATERIAL FINDINGS` or `VERDICT: CHANGES NEEDED`. State that you are a fresh
+   reviewer that did not write the change. Do not edit code."*
 2. Weigh each finding with `receiving-code-review`: verify against the code, fix the real ones
    on the branch, answer the rejected ones on the PR with the reason.
 3. Any push after a review → a **new** round from a fresh reviewer, on the new head SHA. Loop
@@ -122,8 +123,10 @@ gh pr merge <n> --squash --delete-branch --match-head-commit <reviewed-sha>
 git switch main && git pull --ff-only
 ```
 
-Before merging, the conditions are: the head SHA equals the `Reviewed SHA` of the latest
-`NO MATERIAL FINDINGS` review, every **expected** check is green on it (pending or an
+Before merging, the conditions are: the **latest** review whose `Reviewed SHA` is the current
+head SHA says `NO MATERIAL FINDINGS`, and no material finding from an earlier review of that
+SHA is still open without a §6.4 resolution (re-rolling reviewers until one says yes is not a
+resolution); every **expected** check is green on it (pending or an
 expected-but-missing check ≠ green; a path-filtered workflow that doesn't apply, e.g.
 `images.yml` on a docs-only diff, is fine, per `signal-pr-merge` §6), the PR is mergeable,
 and `Closes #n` is correct. A red check gets `systematic-debugging`, never a rerun-until-green

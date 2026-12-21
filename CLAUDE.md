@@ -227,6 +227,8 @@ Test filenames are relative to `backend/tests/`. Skill ownership: [.claude/skill
   when CI is green on that reviewed head SHA → the issue and/or `docs/` record what was done and
   decided. Guy should never have to ask for this. Report actual check results; opening a PR is
   not deploying (see [AGENTS.md](AGENTS.md)).
+- **No AI attribution, ever:** commits, PRs, reviews and issue comments never mention Claude:
+  no `Co-Authored-By` trailer, no "Generated with Claude Code" line.
 
 ## Docs
 

@@ -72,8 +72,9 @@ If no doc needs to change, say why in the PR body ("no contract affected: …").
 
 Use `signal-pr-open` (scope, self-review, honest evidence). The PR body carries `Closes #<n>`,
 what changed and why, the **actual** check results (passed / failed / skipped, per
-`verification-before-completion`), the docs touched, and limitations. Commit messages end
-with the attribution lines the session requires.
+`verification-before-completion`), the docs touched, and limitations. Commits, PR bodies,
+reviews and issue comments carry **no Claude/AI attribution** of any kind: no `Co-Authored-By`,
+no "Generated with", no mention of Claude (owner rule, #690).
 
 ## 6. Fresh, critical code review (mandatory, every PR)
 

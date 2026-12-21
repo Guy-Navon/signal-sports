@@ -1,6 +1,6 @@
 ---
 name: signal-delivery
-description: Default end-to-end workflow for EVERY Signal Sports request that changes the repository (code, tests, docs, config, CI, skills) - open or reuse a GitHub issue, work on a new branch off origin/main, open a PR, get a fresh critical code review posted on the PR, merge to main only on green CI for the reviewed head SHA, and leave everything documented on the issue and/or in docs/. Triggers on any "fix", "add", "change", "implement", "update", "build" request, or "do it the usual way". Orchestrates the gate owners (signal-pr-finish, signal-pr-open, signal-pr-merge, signal-doc-truth); does not replace them. NOT for pure questions or read-only investigations with no repo change (those still record findings on an issue when they lead to work), and NOT for deploying - merging is not deploying.
+description: Default workflow for EVERY Signal Sports request that changes the repository (code, tests, docs, config, CI, skills, scripts); NOT for pure questions/read-only investigations and NOT for deploying. Flow - GitHub issue first, new branch off origin/main, PR, a fresh critical code review posted on the PR by a reviewer that did not write the code, merge to main only on green CI for the reviewed head SHA, and everything documented on the issue and/or in docs/. Triggers on any "fix", "add", "change", "implement", "update", "build" request, or "do it the usual way". Orchestrates the gate owners (signal-pr-finish, signal-pr-open, signal-pr-merge, signal-doc-truth); does not replace them.
 ---
 
 # Deliver a Signal Sports request: issue → branch → PR → fresh CR → green CI → merge → documented
@@ -16,9 +16,9 @@ passed, and leaves a written record. This skill fixes the *sequence*. The gate o
 | Request | Flow |
 |---|---|
 | Changes repo files (code, tests, docs, config, CI, skills, scripts) | Full flow, §1–§8 |
-| Several unrelated changes in one message | One issue + one branch + one PR **each** (AGENTS.md) |
+| Several unrelated changes in one message | One issue + one branch + one PR **each** (branch/PR rule from AGENTS.md; one issue each is this skill's rule) |
 | Question, explanation, read-only investigation | No branch. If it finds a bug or leads to work: open an issue with the findings (§1) |
-| Live operation (deploy, stage, host secret, DB correction) | No branch for the act itself. Record it as a comment on the related issue: what ran, when (UTC), evidence, backup taken |
+| Live operation (deploy, stage, host secret, running a reviewed correction script) | No branch for the act itself. Record it as a comment on the related issue: what ran, when (UTC), evidence, backup taken. A *new or changed* script (e.g. a DB correction) is a repo change: full flow first, then run it |
 | Real owner decision blocks the work | Open the issue with the `product-decision` label and ask Guy one narrow question; don't guess |
 
 Small does not mean exempt. A one-line docs fix still gets an issue, a branch, a review and
@@ -42,7 +42,8 @@ green CI. Scale the *depth* of each step to the risk, never skip a step.
 
 ```bash
 git fetch origin
-git switch -c <type>/<issue#>-<slug> origin/main    # type: feat|fix|chore|docs|refactor|test
+git switch --no-track -c <type>/<issue#>-<slug> origin/main   # type: feat|fix|chore|docs|refactor|test
+# first push: git push -u origin <type>/<issue#>-<slug>   (upstream = the branch, never main)
 ```
 
 Never commit on `main`. Preserve unrelated local work; if the tree is dirty with someone
@@ -87,15 +88,25 @@ that did not write the code:
    regressions, product principles in CLAUDE.md (push rules, abstention, profiles not
    hardcoded, Hebrew UI), tests that would actually fail on a bug, and whether docs match the
    code. Post exactly one review on the PR with `gh pr review N --comment --body-file …`
-   (GitHub rejects approve/request-changes on your own PR) ending in a verdict line:
-   `VERDICT: NO MATERIAL FINDINGS` or `VERDICT: CHANGES NEEDED` with numbered findings
-   (file:line, failure scenario, severity). Do not edit code."*
+   (GitHub rejects approve/request-changes on your own PR). Start the body with
+   `Reviewed SHA: <sha>`, list what you checked, then numbered findings (file:line, failure
+   scenario, severity: **material** = a §4 blocker or in-scope fix that must land before
+   merge; **nit** = optional or a follow-up), and end with one line:
+   `VERDICT: NO MATERIAL FINDINGS` or `VERDICT: CHANGES NEEDED`. Do not edit code."*
 2. Weigh each finding with `receiving-code-review`: verify against the code, fix the real ones
    on the branch, answer the rejected ones on the PR with the reason.
 3. Any push after a review → a **new** round from a fresh reviewer, on the new head SHA. Loop
    until `NO MATERIAL FINDINGS` on the exact SHA that will merge.
-4. Security-sensitive diffs (auth, CSRF, secrets, deploy, CI permissions) also get
+4. **The implementer cannot overrule the reviewer.** If a material finding is rejected without
+   a push, either a new fresh reviewer re-reviews the same SHA *with the rebuttal* in its brief
+   and its verdict stands, or Guy decides. Never merge while the latest review of the head SHA
+   says `CHANGES NEEDED`.
+5. Security-sensitive diffs (auth, CSRF, secrets, deploy, CI permissions) also get
    `differential-review` at the depth it prescribes.
+
+Without a subagent tool (e.g. Codex reading AGENTS.md), the fresh review is a separate
+session/tool given the same brief, or Guy's own review. The rule is the same: the author's
+self-review never counts.
 
 A review that finds nothing on a substantial diff is suspect; the reviewer must still list
 what it checked.
@@ -111,12 +122,17 @@ gh pr merge <n> --squash --delete-branch --match-head-commit <reviewed-sha>
 git switch main && git pull --ff-only
 ```
 
-Before merging, the conditions are: the head SHA equals the reviewed SHA, every check is
-green on it (missing or pending ≠ green), the PR is mergeable, and `Closes #n` is correct. A
-red check gets `systematic-debugging`, never a rerun-until-green or a weakened test. Follow
-`signal-pr-merge` §6–§10. Owner rule (2026-11-06): a PR that passes all of the
-above merges without asking Guy. Changes to product behavior that he must judge
-(feed/push decisions, before/after diffs) still go to him first.
+Before merging, the conditions are: the head SHA equals the `Reviewed SHA` of the latest
+`NO MATERIAL FINDINGS` review, every **expected** check is green on it (pending or an
+expected-but-missing check ≠ green; a path-filtered workflow that doesn't apply, e.g.
+`images.yml` on a docs-only diff, is fine, per `signal-pr-merge` §6), the PR is mergeable,
+and `Closes #n` is correct. A red check gets `systematic-debugging`, never a rerun-until-green
+or a weakened test. Follow `signal-pr-merge` §6–§10.
+
+Owner rule (2026-11-06): a PR that passes all of the above merges without asking Guy, unless
+he said "wait" or "don't merge" for this work; his instruction wins (`signal-pr-merge` §1).
+Changes to product behavior that he must judge (feed/push decisions, before/after diffs)
+still go to him first.
 
 ## 8. Close the loop on the issue
 
@@ -133,7 +149,7 @@ and what's left.
 ## Never
 
 - Commit or push straight to `main`, merge with `--auto`, merge a red or pending PR, or merge a
-  SHA nobody reviewed.
+  SHA whose latest fresh review isn't `NO MATERIAL FINDINGS`.
 - Let the implementer's self-review stand in for the fresh review.
 - Leave a decision, a live operation or a follow-up only in chat. If it isn't on an issue or in
   `docs/`, it didn't happen.

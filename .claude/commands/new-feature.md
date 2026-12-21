@@ -36,7 +36,8 @@ instead of a long research transcript. Decide which phase applies:
 ## Phase 2 — Implement, check, ship
 
 1. Read `FEATURE_PLAN.md`; it is the whole brief. Do not repeat the research; open only the files it lists.
-2. Branch off current main: `git fetch origin; git switch -c <type>/<slug> origin/main`.
+2. Branch off current main: `git fetch origin; git switch --no-track -c <type>/<slug> origin/main`
+   (first push `git push -u origin <type>/<slug>`, so the upstream is the branch, never main).
 3. Tests first (skill `test-driven-development`): write the failing tests, watch them fail,
    implement, watch them pass. Iterate with targeted runs (`pytest tests/<file>.py -q` in
    `backend/`, `npx vitest run <file>` from `C:\...\frontend` with a capital drive letter).

@@ -49,9 +49,9 @@ instead of a long research transcript. Decide which phase applies:
 6. Open the PR (skill `signal-pr-open`): focused diff, real check results in the body,
    always `Closes #<n>`. Don't commit `FEATURE_PLAN.md`.
 7. Fresh critical review (skill `signal-delivery` §6): a cold reviewer agent posts its review
-   on the PR; fix real findings, and every push gets a new fresh review of the new head
-   (§6.3–§6.4: the implementer cannot overrule a `CHANGES NEEDED`). Merge only when the latest
-   review of the exact head SHA is `NO MATERIAL FINDINGS` and CI is green on it (§7). Then merge (skill `signal-pr-merge`). `main` has no branch protection, so never use `--auto`:
+   on the PR; fix real findings; re-review rounds only for long features
+   (§6 sizing, §6.3–§6.4: the implementer cannot overrule a `CHANGES NEEDED`). When the §7
+   review condition holds and CI is green on the head SHA, merge (skill `signal-pr-merge`). `main` has no branch protection, so never use `--auto`:
    ```powershell
    gh pr checks <n> --watch
    gh pr merge <n> --squash --delete-branch --match-head-commit <reviewed-sha>

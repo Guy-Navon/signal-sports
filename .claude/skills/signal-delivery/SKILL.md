@@ -81,10 +81,18 @@ no "Generated with", no mention of Claude (owner rule, #690).
 The implementer's self-review does **not** count. The review must come from a fresh context
 that did not write the code:
 
+**Size the review first (tokens matter, owner rule #692):**
+
+| Change | Rounds | Reviewer |
+|---|---|---|
+| **Default**: docs, config, skills, a focused fix or small feature | **One round.** Fixes for its findings merge on green CI without another round | `model: "sonnet"`; brief = diff + issue + direct callers only, no full skill files |
+| **Long feature / high risk**: multi-area, new subsystem, classification/relevance/feed decisions, auth, pipeline, ~300+ lines | Loop (§6.3) until `NO MATERIAL FINDINGS` | default model, full mandate below |
+
 1. Spawn **one reviewer agent** (`general-purpose`, cold context, not a fork). Give it only:
    repo, PR number, issue number, the head SHA, and this mandate: *"Review PR #N adversarially
    per `.claude/skills/signal-pr-merge/SKILL.md` §3–§5 and the matching domain skills
-   (`signal-pipeline-review`, `differential-review`, `web-design-guidelines`, … per the diff).
+   (`signal-pipeline-review`, `differential-review`, `web-design-guidelines`, … per the diff;
+   default-size reviews read only the sections they need). Keep the review body short.
    Read the full diff, the linked issue and the callers of changed code. Check correctness,
    regressions, product principles in CLAUDE.md (push rules, abstention, profiles not
    hardcoded, Hebrew UI), tests that would actually fail on a bug, and whether docs match the
@@ -97,11 +105,12 @@ that did not write the code:
    reviewer that did not write the change. Do not edit code."*
 2. Weigh each finding with `receiving-code-review`: verify against the code, fix the real ones
    on the branch, answer the rejected ones on the PR with the reason.
-3. Any push after a review → a **new** round from a fresh reviewer, on the new head SHA. Loop
-   until `NO MATERIAL FINDINGS` on the exact SHA that will merge.
+3. **Default size:** push the fixes and reply on the PR mapping each material finding to its
+   fix commit; no second round. **Long feature:** any push after a review → a **new** round from
+   a fresh reviewer on the new head SHA, until `NO MATERIAL FINDINGS` on the SHA that will merge.
 4. **The implementer cannot overrule the reviewer.** If a material finding is rejected without
-   a push, either a new fresh reviewer re-reviews the same SHA *with the rebuttal* in its brief
-   and its verdict stands, or Guy decides. Never merge while the latest review of the head SHA
+   a fix, Guy decides (long features may instead get a fresh reviewer with the rebuttal in its
+   brief, whose verdict stands). Never merge while the latest review of the head SHA
    says `CHANGES NEEDED`.
 5. Security-sensitive diffs (auth, CSRF, secrets, deploy, CI permissions) also get
    `differential-review` at the depth it prescribes.
@@ -124,10 +133,11 @@ gh pr merge <n> --squash --delete-branch --match-head-commit <reviewed-sha>
 git switch main && git pull --ff-only
 ```
 
-Before merging, the conditions are: the **latest** review whose `Reviewed SHA` is the current
-head SHA says `NO MATERIAL FINDINGS`, and no material finding from an earlier review of that
-SHA is still open without a §6.4 resolution (re-rolling reviewers until one says yes is not a
-resolution); every **expected** check is green on it (pending or an
+Before merging, the conditions are: the **latest** fresh review says `NO MATERIAL FINDINGS` on
+the current head SHA, **or** (default size only) every commit after the reviewed SHA fixes a
+finding of that review and each material finding is answered on the PR with its fix; no
+material finding is open without a §6.4 resolution (re-rolling reviewers until one says yes is
+not a resolution); every **expected** check is green on it (pending or an
 expected-but-missing check ≠ green; a path-filtered workflow that doesn't apply, e.g.
 `images.yml` on a docs-only diff, is fine, per `signal-pr-merge` §6), the PR is mergeable,
 and `Closes #n` is correct. A red check gets `systematic-debugging`, never a rerun-until-green
@@ -153,7 +163,9 @@ and what's left.
 ## Never
 
 - Commit or push straight to `main`, merge with `--auto`, merge a red or pending PR, or merge a
-  SHA whose latest fresh review isn't `NO MATERIAL FINDINGS`.
+  SHA that fails the §7 review condition.
+- Spend tokens for show: no extra review rounds on a default-size change, no re-reading files
+  already in context, no long PR bodies or issue comments.
 - Let the implementer's self-review stand in for the fresh review.
 - Leave a decision, a live operation or a follow-up only in chat. If it isn't on an issue or in
   `docs/`, it didn't happen.

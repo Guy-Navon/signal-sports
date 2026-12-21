@@ -1,6 +1,11 @@
 # Repository delivery workflow
 
 The owner's standing preference is one branch and one pull request per feature.
+Every request that changes the repository follows the skill
+[`signal-delivery`](.claude/skills/signal-delivery/SKILL.md) by default: a GitHub issue first,
+a new branch, a PR, a fresh critical code review posted on the PR by someone other than the
+author (a fresh agent or session, or the owner), a merge only on green CI for
+the reviewed head SHA, and a written record on the issue and/or in `docs/`.
 Keep implementation and delivery together; a working local demo is not repository
 delivery or production deployment.
 

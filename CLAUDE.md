@@ -221,8 +221,12 @@ Test filenames are relative to `backend/tests/`. Skill ownership: [.claude/skill
 - Every new route needs an explicit auth gate; `tests/test_authz_inventory.py` enforces the inventory.
 - Frontend follows [docs/FRONTEND_DESIGN_SYSTEM.md](docs/FRONTEND_DESIGN_SYSTEM.md): Signal UI
   tokens, RTL, 320–390 px phones, 44 px touch targets, reduced motion.
-- Delivery: one branch + one PR per feature off current `origin/main`; report actual check
-  results; opening a PR is not deploying (see [AGENTS.md](AGENTS.md)).
+- **Delivery (default for every request that changes the repo; skill `signal-delivery`):**
+  GitHub issue first → new branch off current `origin/main` → PR (`Closes #n`) → a fresh,
+  critical code review posted on the PR by a reviewer that did not write the code → merge only
+  when CI is green on that reviewed head SHA → the issue and/or `docs/` record what was done and
+  decided. Guy should never have to ask for this. Report actual check results; opening a PR is
+  not deploying (see [AGENTS.md](AGENTS.md)).
 
 ## Docs
 

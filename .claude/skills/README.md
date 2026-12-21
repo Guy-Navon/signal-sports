@@ -7,6 +7,7 @@ decision**, so overlapping skills supply evidence to one owner instead of compet
 
 | Gate | Owner | Contributors (supply findings or evidence; no extra approval round) |
 |---|---|---|
+| End-to-end sequence for every repo-changing request: issue → branch → PR → fresh CR on the PR → green CI → merge → issue/docs record | `signal-delivery` (orchestrator; each step's bar stays with the owners below) | all owners below |
 | Scope, implementation quality, final-diff self-review, opening a PR | `signal-pr-open` (§5 is the shared review standard, incl. D "domain checklists" and the final-diff questions) | `signal-pipeline-review`, `differential-review`, `web-design-guidelines`, `vercel-react-best-practices`, `async-python-patterns`, `python-testing-patterns`, `test-driven-development` |
 | Which checks a change needs: suites, generated artifacts, contracts, docs | `signal-pr-finish` | `signal-real-data-qa`, `signal-quality-eval`, `webapp-testing`, `signal-doc-truth` |
 | How results are claimed (passed / failed / skipped / unavailable) | `verification-before-completion` | — |
@@ -17,6 +18,7 @@ decision**, so overlapping skills supply evidence to one owner instead of compet
 
 | Situation | Use | Not |
 |---|---|---|
+| Any request that changes the repo (default, unasked) | `signal-delivery`, then the area skill | pure questions, deploys |
 | Test/build/CI failure, traceback, misbehaving worker or stage | `systematic-debugging` | feed-quality complaints → `signal-feed-audit` |
 | "Why is this article shown / hidden / pushed?" | `signal-feed-audit` | |
 | What an article *is* (facts, LLM, evidence) | `signal-classification-change` | |

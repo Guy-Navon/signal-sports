@@ -45,7 +45,9 @@ instead of a long research transcript. Decide which phase applies:
 5. Update the contract doc if behavior changed (skill `signal-doc-truth`).
 6. Open the PR (skill `signal-pr-open`): focused diff, real check results in the body,
    `Closes #<n>` when applicable. Don't commit `FEATURE_PLAN.md`.
-7. Merge (skill `signal-pr-merge`). `main` has no branch protection, so never use `--auto`:
+7. Fresh critical review (skill `signal-delivery` §6): a cold reviewer agent posts its review
+   on the PR; fix real findings and re-review the new head until `NO MATERIAL FINDINGS`.
+   Then merge (skill `signal-pr-merge`). `main` has no branch protection, so never use `--auto`:
    ```powershell
    gh pr checks <n> --watch
    gh pr merge <n> --squash --delete-branch --match-head-commit <sha>

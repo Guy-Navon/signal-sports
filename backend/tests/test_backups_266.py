@@ -244,13 +244,14 @@ def blob(tmp_path):
     return path
 
 
+# The shape B2 really answers on v3: the key's limits sit directly on storageApi.
 V3_AUTH = {
     "accountId": "acc",
     "authorizationToken": "TOKEN-SECRET",
     "apiInfo": {"storageApi": {
         "apiUrl": "https://api005.b2.test",
-        "allowed": {"buckets": [{"id": "bkt1", "name": "signal-backup"}],
-                    "capabilities": ["writeFiles"], "namePrefix": None},
+        "bucketId": "bkt1", "bucketName": "signal-backup",
+        "capabilities": ["writeFiles"], "namePrefix": None,
     }},
 }
 
@@ -367,7 +368,7 @@ def test_b2_wrong_confirmation_fails(up, blob, monkeypatch):
 def test_b2_over_privileged_key_is_refused_before_upload(up, blob, monkeypatch):
     _b2_env(monkeypatch)
     auth = json.loads(json.dumps(V3_AUTH))
-    auth["apiInfo"]["storageApi"]["allowed"]["capabilities"] = ["writeFiles", "deleteFiles", "listFiles"]
+    auth["apiInfo"]["storageApi"]["capabilities"] = ["writeFiles", "deleteFiles", "listFiles"]
     calls = []
 
     def fake(url, **kwargs):

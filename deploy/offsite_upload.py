@@ -103,7 +103,9 @@ def authorize_b2(key_id: str, key: str) -> dict:
     basic = base64.b64encode(f"{key_id}:{key}".encode("utf-8")).decode("ascii")
     answer = _request(B2_AUTH_URL, headers={"Authorization": f"Basic {basic}"})
     storage = (answer.get("apiInfo") or {}).get("storageApi") or answer
-    allowed = storage.get("allowed") or answer.get("allowed") or {}
+    # v3 puts capabilities, bucketId, bucketName and namePrefix directly on storageApi;
+    # v2 and v4 nest them under "allowed".
+    allowed = storage.get("allowed") or answer.get("allowed") or storage
     buckets = allowed.get("buckets")
     if buckets is None and allowed.get("bucketId"):
         buckets = [{"id": allowed.get("bucketId"), "name": allowed.get("bucketName")}]

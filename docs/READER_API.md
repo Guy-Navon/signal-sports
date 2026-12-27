@@ -20,14 +20,30 @@ schedules, results and classified articles (#695). Code: `backend/app/api/routes
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `competition` | all | `comp:*` id, up to 10, repeatable |
+| `competition` | all | `comp:*` id, up to 10, repeatable. Exact: `comp:ibl` is the league only; the cups are `comp:winner_cup` and `comp:il_super_cup` |
 | `team` | any | `team:*` id |
 | `days_back`, `days_ahead` | 2, 7 | 0 to 14 each |
 | `limit` | 100 | Up to 200. The games nearest to now are kept |
 
-Games by start time, from the provider that currently serves each competition. `source` and `synced_at` say
-where a row came from and when it was last refreshed. `overdue: true` means the game started more than four
-hours ago and no result is stored: the result is unknown, not "not played".
+Games by start time, from the provider that currently serves each competition, with the same fallback the app
+uses when a provider goes stale. `source` and `synced_at` say where a row came from and when it was last
+refreshed. `overdue: true` means the game started more than four hours ago and no result is stored: the result
+is unknown, not "not played".
+
+`time_known: false` means the source gave no hour. `start_time` is then a placeholder: only its date, in
+Israel time, is meaningful, and `overdue` is never true. It is read from the stored midnight, so a TheSportsDB
+game that really starts at 00:00 UTC is also reported as unknown. EuroLeague and EuroCup hours that the league
+has not confirmed are not marked: that flag is not stored.
+
+An empty `games` list means "no games" only if the data is there:
+
+- `results_enabled: false`: results are switched off; `competitions` and `games` are empty.
+- `competitions`: those asked for, or every collected one, each with `id`, `he`, `en`, `source` and
+  `last_success_at`, when that provider last answered for it. `null` means never: there is no data. An old time
+  means the list may be out of date.
+
+EuroLeague and EuroCup games from the league's own source (`euroleague`) are never `live`: they stay
+`scheduled` until the result is in.
 
 ## `GET /api/reader/articles`
 
@@ -41,13 +57,18 @@ hours ago and no result is stored: the result is unknown, not "not played".
 
 Newest first, one entry per story cluster, with the story's other articles in `also_in`. The classification
 can be wrong or missing: an article without a recognized entity or competition is not found by that filter.
-Title and subtitle are the source's own; link to the article and do not copy it.
+Title and subtitle are the source's own, except that the title of an article in another language is a Hebrew
+translation when translation is on (`language` is the original's). Link to the article and do not copy it.
 
 ## Turning it on
 
 1. `python3 -c "import secrets,hashlib; t=secrets.token_urlsafe(32); print(t, hashlib.sha256(t.encode()).hexdigest())"`
-2. Put the hash in `READER_TOKEN_SHA256` in the host's `signal.env`, the token in the client's own settings,
-   and recreate the `api` container. An empty value turns it off again; a new pair replaces the old one.
-3. Give the client a private path to the `web` container. A container on the same host cannot use the
-   Tailscale address or the loopback port, so this needs a small Docker network shared by the two. That is a
-   deployment change with its own approval, not part of this feature.
+2. Put the hash in `READER_TOKEN_SHA256` in the host's `/etc/signal/prod.env`, the token in the client's own
+   settings, and recreate the `api` container. A host set up before this feature has no such line: add
+   `READER_TOKEN_SHA256=` first, since `set-secret.sh` only fills a key that is already listed. An empty
+   value turns it off again; a new pair replaces the old one.
+3. Give the client a private path to `/api/reader/` only. A container on the same host cannot use the
+   Tailscale address or the loopback port, so this needs a small internal Docker network. Do not put `web` or
+   `api` on it: that opens the whole API to the client, and the client to a public-facing container. Use a small
+   relay that forwards only these GET routes. That is a deployment change with its own approval, not part of
+   this feature.

@@ -6,8 +6,9 @@ profile, decision, rating or debug field leaves through these routes.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Annotated, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
@@ -17,7 +18,7 @@ from app.core.security_deps import require_reader
 from app.db.database import get_session
 from app.models.article import Article
 from app.repositories import article_repository, game_result_repository
-from app.results import settings, status as st
+from app.results import health, settings, status as st
 from app.results.providers import active_provider_map
 from app.taxonomy.competitions import COMPETITIONS
 from app.taxonomy.entities import entity_by_id
@@ -26,6 +27,9 @@ router = APIRouter(dependencies=[Depends(require_reader)])
 
 # A start time in the past with no result yet, beyond the longest game.
 STALE_AFTER = timedelta(hours=4)
+
+# These providers store a game whose hour is not published at midnight in this zone.
+MIDNIGHT_MEANS_NO_HOUR = {"winner": ZoneInfo("Asia/Jerusalem"), "thesportsdb": timezone.utc}
 
 Competitions = Annotated[list[str], Query(max_length=10)]
 TeamOrPlayer = Annotated[Optional[str], Query(max_length=80)]
@@ -51,16 +55,30 @@ class ReaderGame(BaseModel):
     # scheduled | live | final | postponed | cancelled | unknown
     status: str
     start_time: Optional[str]
+    # False: only the date of start_time is meaningful, in Israel time.
+    time_known: bool
     home: ReaderTeam
     away: ReaderTeam
     source: str
     synced_at: str
     # Should have ended by now, but no result was stored: do not report it as not played.
+    # Never true when the hour is not known.
     overdue: bool
+
+
+class ReaderCompetition(Named):
+    # The provider that serves it now.
+    source: str
+    # When that provider last answered for it, even with no games. None = never.
+    last_success_at: Optional[str]
 
 
 class GamesResponse(BaseModel):
     generated_at: datetime
+    # False: results are switched off, so an empty list says nothing.
+    results_enabled: bool
+    # The competitions asked for, or every collected one.
+    competitions: list[ReaderCompetition]
     games: list[ReaderGame]
 
 
@@ -108,26 +126,36 @@ def reader_games(
     response.headers["Cache-Control"] = "no-store"
     now = datetime.now(timezone.utc)
     if not settings.results_enabled():
-        return GamesResponse(generated_at=now, games=[])
+        return GamesResponse(generated_at=now, results_enabled=False, competitions=[], games=[])
     since, until = now - timedelta(days=days_back), now + timedelta(days=days_ahead)
+    active_providers = active_provider_map(session, now=now)
     rows = game_result_repository.list_games(
         session,
         competition_ids=competition or None,
         team_ids=[team] if team else None,
         # Loose on purpose: text order, so a day of margin. Exact below.
         since_iso=(since - timedelta(days=1)).date().isoformat(),
-        active_providers=active_provider_map(),
+        active_providers=active_providers,
     )
     games = []
     for row in rows:
         start = _time(row.start_time)
-        if start is not None and since <= start <= until:
+        if start is None:
+            continue
+        # A game without a known hour can be at any time of its day.
+        latest = start if _time_known(row, start) else start + timedelta(days=1)
+        if since <= latest and start <= until:
             games.append((start, row))
     games.sort(key=lambda pair: (pair[0], pair[1].id))
     # Around now, the nearest games are the ones worth keeping.
     while len(games) > limit:
         games.pop(0 if now - games[0][0] > games[-1][0] - now else -1)
-    return GamesResponse(generated_at=now, games=[_game(row, start, now) for start, row in games])
+    return GamesResponse(
+        generated_at=now,
+        results_enabled=True,
+        competitions=_collected(session, competition or settings.tracked_competitions(), active_providers),
+        games=[_game(row, start, now) for start, row in games],
+    )
 
 
 @router.get("/reader/articles", response_model=ArticlesResponse)
@@ -175,6 +203,22 @@ def reader_articles(
     )
 
 
+def _collected(session: Session, ids: list[str], active_providers) -> list[ReaderCompetition]:
+    routes, default = active_providers
+    served = {i: routes.get(i, default) for i in ids}
+    success = health.last_success_by(session, [(source, i) for i, source in served.items()])
+    return [
+        ReaderCompetition(**_competition(i).model_dump(), source=source,
+                          last_success_at=success[(source, i)])
+        for i, source in served.items()
+    ]
+
+
+def _time_known(row, start: datetime) -> bool:
+    zone = MIDNIGHT_MEANS_NO_HOUR.get(row.provider)
+    return zone is None or start.astimezone(zone).time() != time.min
+
+
 def _game(row, start: datetime, now: datetime) -> ReaderGame:
     def side(team_id, name, score) -> ReaderTeam:
         entity = entity_by_id(team_id) if team_id else None
@@ -183,17 +227,19 @@ def _game(row, start: datetime, now: datetime) -> ReaderGame:
         )
 
     waiting = row.status in (st.SCHEDULED, st.LIVE, st.UNKNOWN)
+    time_known = _time_known(row, start)
     return ReaderGame(
         id=row.id,
         competition=_competition(row.competition_id),
         stage=row.stage,
         status=row.status,
         start_time=start.astimezone(timezone.utc).isoformat(),
+        time_known=time_known,
         home=side(row.home_team_id, row.home_team_name, row.home_score),
         away=side(row.away_team_id, row.away_team_name, row.away_score),
         source=row.provider,
         synced_at=row.last_synced_at,
-        overdue=waiting and now - start > STALE_AFTER,
+        overdue=waiting and time_known and now - start > STALE_AFTER,
     )
 
 

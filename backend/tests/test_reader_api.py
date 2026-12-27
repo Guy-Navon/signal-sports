@@ -7,7 +7,7 @@ import pytest
 
 from app.core import security_deps
 from app.db.database import SessionLocal
-from app.db.orm_models import ArticleRow, GameResultRow
+from app.db.orm_models import ArticleRow, GameResultRow, ResultsProviderHealthRow
 from app.models.article import Article
 from app.repositories import article_repository, game_result_repository
 from app.results.models import NormalizedGame
@@ -16,28 +16,43 @@ TOKEN = "reader-test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 MACCABI = "team:maccabi_tlv_bb"
 NOW = datetime.now(timezone.utc)
+EUROLEAGUE = "comp:euroleague"
 
 
 @pytest.fixture(autouse=True)
 def _reader(client, monkeypatch):
     monkeypatch.setenv("READER_TOKEN_SHA256", hashlib.sha256(TOKEN.encode()).hexdigest())
     security_deps._reader_limiter.reset()
+    with SessionLocal() as session:  # other tests leave health rows behind
+        session.query(ResultsProviderHealthRow).delete()
+        session.commit()
     yield
     with SessionLocal() as session:
+        session.query(ResultsProviderHealthRow).delete()
         session.query(ArticleRow).filter(ArticleRow.id.like("rss_reader_%")).delete()
         session.query(GameResultRow).filter(GameResultRow.external_id.like("reader_%")).delete()
         session.commit()
 
 
 def add_game(name, hours, *, status="scheduled", score=(None, None), provider="fake",
-             competition="comp:euroleague", home_id=MACCABI):
+             competition=EUROLEAGUE, home_id=MACCABI, start=None):
+    start = start or NOW + timedelta(hours=hours)
     with SessionLocal() as session:
         game_result_repository.upsert(session, NormalizedGame(
             provider=provider, external_id=f"reader_{name}", competition_id=competition,
-            sport="basketball", status=status, start_time=(NOW + timedelta(hours=hours)).isoformat(),
+            sport="basketball", status=status, start_time=start.isoformat(),
             home_team_name="Maccabi Tel Aviv", away_team_name="Example BC", home_team_id=home_id,
             home_score=score[0], away_score=score[1]))
         session.commit()
+
+
+def add_success(provider, hours_ago, competition=EUROLEAGUE):
+    at = (NOW - timedelta(hours=hours_ago)).isoformat()
+    with SessionLocal() as session:
+        session.add(ResultsProviderHealthRow(
+            provider=provider, competition_id=competition, last_success_at=at))
+        session.commit()
+    return at
 
 
 def add_article(name, hours_ago, **values):
@@ -141,6 +156,62 @@ def test_only_the_provider_that_serves_a_competition_is_read(client):
     add_game("served", 1)
     add_game("other", 1, provider="thesportsdb")
     assert [g["source"] for g in games(client, team=MACCABI)] == ["fake"]
+
+
+def test_a_stale_provider_is_replaced_by_its_fallback_as_in_the_app(client, monkeypatch):
+    monkeypatch.setenv("RESULTS_PROVIDER_ROUTES", "comp:euroleague=euroleague")
+    add_game("routed", -20, provider="euroleague")
+    add_game("fallback", -20, status="final", score=(90, 80))
+    add_success("euroleague", 30)
+    add_success("fake", 0)
+    [game] = games(client, team=MACCABI)
+    assert (game["source"], game["status"], game["home"]["score"]) == ("fake", "final", 90)
+
+
+# How each provider stores a game whose hour it does not know, and the same day with an hour.
+@pytest.mark.parametrize("provider, midnight", [
+    ("winner", datetime(2026, 12, 27, 22, tzinfo=timezone.utc)),  # 00:00 in Israel
+    ("thesportsdb", datetime(2026, 12, 28, tzinfo=timezone.utc)),
+])
+def test_a_game_without_a_known_hour_is_never_overdue(client, monkeypatch, provider, midnight):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 28, 18, tzinfo=timezone.utc)
+
+    monkeypatch.setattr("app.api.routes_reader.datetime", Clock)
+    monkeypatch.setenv("RESULTS_PROVIDER_ROUTES", f"comp:ibl={provider}")
+    monkeypatch.setenv("RESULTS_PROVIDER_STALE_HOURS", "0")
+    ibl = {"provider": provider, "competition": "comp:ibl", "status": "unknown"}
+    add_game("no_hour", 0, start=midnight, **ibl)
+    add_game("hour", 0, start=midnight + timedelta(hours=10), **ibl)
+    add_game("day_before", 0, start=midnight - timedelta(days=1), **ibl)
+    found = [(g["time_known"], g["overdue"]) for g in games(client, team=MACCABI, days_back=1)]
+    assert found == [(False, False), (False, False), (True, True)]
+    # Its day is not over, so it still belongs to "from now on".
+    assert [g["time_known"] for g in games(client, team=MACCABI, days_back=0)] == [False]
+
+
+def test_no_games_is_told_apart_from_no_data(client, monkeypatch):
+    at = add_success("fake", 3)
+
+    def answer(**params):
+        response = client.get(PATHS[0], params=params, headers=AUTH)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    body = answer(competition=[EUROLEAGUE, "comp:nba", EUROLEAGUE], team="team:nobody")
+    assert (body["results_enabled"], body["games"]) == (True, [])
+    assert body["competitions"] == [
+        {"id": EUROLEAGUE, "he": "יורוליג", "en": "EuroLeague", "source": "fake",
+         "last_success_at": at},
+        {"id": "comp:nba", "he": "NBA", "en": "NBA", "source": "fake", "last_success_at": None}]
+    # Without a filter: everything that is collected.
+    monkeypatch.setenv("RESULTS_COMPETITIONS", "comp:nba,comp:ibl")
+    assert [c["id"] for c in answer()["competitions"]] == ["comp:nba", "comp:ibl"]
+    monkeypatch.setenv("RESULTS_ENABLED", "false")
+    body = answer()
+    assert (body["results_enabled"], body["competitions"], body["games"]) == (False, [], [])
 
 
 def test_games_are_filtered_and_limited_to_the_nearest(client):

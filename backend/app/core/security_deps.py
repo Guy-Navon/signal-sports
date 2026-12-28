@@ -2,6 +2,8 @@ import hashlib
 import hmac
 import logging
 import os
+import threading
+from collections.abc import Iterator
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -177,15 +179,19 @@ def require_session(
 
 READER_RATE_LIMIT_PER_MINUTE = 60
 _reader_limiter = FixedWindowLimiter(READER_RATE_LIMIT_PER_MINUTE, 60)
+_reader_slot = threading.Lock()
 
 
-def require_reader(request: Request) -> None:
+def require_reader(request: Request) -> Iterator[None]:
     """The one external read-only client (#695, docs/READER_API.md).
 
     Its credential is a bearer token of its own, stored here only as a SHA-256
     in READER_TOKEN_SHA256. Unset means the routes do not exist (404). A user
     session, the admin included, does not open them, the token opens nothing
     else, and ALLOW_INSECURE_AUTH_BYPASS does not apply.
+
+    One request at a time: each may read a whole window of articles, and many
+    together would hold up the single worker for the app's own users.
     """
     expected = os.environ.get("READER_TOKEN_SHA256", "").strip().lower()
     if len(expected) != 64:
@@ -205,3 +211,14 @@ def require_reader(request: Request) -> None:
             detail="Too many requests",
             headers={"Retry-After": "60"},
         )
+    # Refused and not queued: a waiting request would hold a thread that users need.
+    if not _reader_slot.acquire(blocking=False):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Another request is still running",
+            headers={"Retry-After": "2"},
+        )
+    try:
+        yield
+    finally:
+        _reader_slot.release()

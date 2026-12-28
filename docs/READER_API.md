@@ -14,7 +14,7 @@ schedules, results and classified articles (#695). Code: `backend/app/api/routes
   (`tests/test_public_proxy_policy.py`).
 - **Nothing personal.** No profile, decision, score, rating, feedback or classification trace.
 - **Independent.** Signal does not know whether a client exists. A client must work when Signal does not answer.
-- **Bounded.** 60 requests a minute; windows and limits below.
+- **Bounded.** One request at a time and 60 a minute, otherwise 429 with `Retry-After`; windows and limits below.
 
 ## `GET /api/reader/games`
 
@@ -34,6 +34,8 @@ is unknown, not "not played".
 Israel time, is meaningful, and `overdue` is never true. It is read from the stored midnight, so a TheSportsDB
 game that really starts at 00:00 UTC is also reported as unknown. EuroLeague and EuroCup hours that the league
 has not confirmed are not marked: that flag is not stored.
+
+A stored game without a readable start time is left out.
 
 An empty `games` list means "no games" only if the data is there:
 

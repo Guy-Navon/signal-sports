@@ -129,6 +129,28 @@ def test_wrong_tokens_do_not_use_up_the_clients_share(client):
     assert (codes[0], codes[-2], codes[-1]) == (200, 200, 429)
 
 
+@pytest.mark.parametrize("path", PATHS)
+def test_one_request_at_a_time_so_the_apps_users_do_not_wait(client, path):
+    with security_deps._reader_slot:
+        busy = client.get(path, headers=AUTH)
+        assert (busy.status_code, busy.headers["Retry-After"]) == (429, "2")
+        assert client.get(path).status_code == 401  # a stranger is not told that it is busy
+    assert client.get(path, headers=AUTH).status_code == 200
+
+
+def test_the_place_is_free_again_after_any_ending(client, monkeypatch):
+    def broken(*_, **__):
+        raise RuntimeError("stored data")
+
+    assert client.get(PATHS[0], params={"limit": 0}, headers=AUTH).status_code == 422
+    assert not security_deps._reader_slot.locked()
+    with monkeypatch.context() as patch:
+        patch.setattr(article_repository, "get_rss_articles", broken)
+        with pytest.raises(RuntimeError):
+            client.get(PATHS[1], headers=AUTH)
+    assert not security_deps._reader_slot.locked()
+
+
 # ── Games ─────────────────────────────────────────────────────────────────────
 
 def test_games_around_now_in_order_with_what_is_known(client):
@@ -242,9 +264,20 @@ def test_articles_are_recent_real_and_carry_only_public_fields(client):
     assert set(only) == {
         "id", "title", "subtitle", "language", "source", "url", "published_at", "sport",
         "competitions", "entities", "event_type", "event_certainty", "importance", "also_in"}
-    # Seed articles are samples, never news.
-    everything = articles(client, hours=168, limit=50)["articles"]
-    assert all(a["id"].startswith("rss_") for a in everything)
+
+
+def test_a_sample_article_is_never_news(client):
+    with SessionLocal() as session:
+        article_repository.insert(session, Article(
+            id="reader_sample", source="ynet_sport", source_display_name="Ynet",
+            url="https://example.com/sample", title="sample", sport="basketball",
+            published_at=NOW, event_type="news", importance="medium", entity_ids=["team:reader_sample"]))
+    try:
+        assert articles(client, entity="team:reader_sample")["articles"] == []
+    finally:
+        with SessionLocal() as session:
+            session.query(ArticleRow).filter(ArticleRow.id == "reader_sample").delete()
+            session.commit()
 
 
 def test_one_story_is_one_entry_with_its_other_sources(client):
@@ -274,7 +307,7 @@ def test_articles_filter_by_competition_and_say_how_many_are_left(client):
 
 
 def test_a_published_time_with_an_offset_is_compared_as_an_instant(client):
-    israel = timezone(timedelta(hours=2))
-    add_article("inside", 0, published_at=(NOW - timedelta(minutes=50)).astimezone(israel))
-    add_article("outside", 0, published_at=(NOW - timedelta(minutes=70)).astimezone(israel))
+    israel, now = timezone(timedelta(hours=2)), datetime.now(timezone.utc)
+    add_article("inside", 0, published_at=(now - timedelta(minutes=50)).astimezone(israel))
+    add_article("outside", 0, published_at=(now - timedelta(minutes=70)).astimezone(israel))
     assert [a["title"] for a in articles(client, entity=MACCABI, hours=1)["articles"]] == ["inside"]

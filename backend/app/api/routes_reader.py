@@ -20,6 +20,7 @@ from app.models.article import Article
 from app.repositories import article_repository, game_result_repository
 from app.results import health, settings, status as st
 from app.results.providers import active_provider_map
+from app.services.freshness import query_floor
 from app.taxonomy.competitions import COMPETITIONS
 from app.taxonomy.entities import entity_by_id
 
@@ -172,9 +173,8 @@ def reader_articles(
     response.headers["Cache-Control"] = "no-store"
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=hours)
-    floor = (cutoff - timedelta(days=1)).date().isoformat()
     recent = [
-        a for a in article_repository.get_rss_articles(session, published_at_floor=floor)
+        a for a in article_repository.get_rss_articles(session, published_at_floor=query_floor(cutoff))
         if a.published_at >= cutoff
     ]
     recent.sort(key=lambda a: (a.published_at, a.id), reverse=True)

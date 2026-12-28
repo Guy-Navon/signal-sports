@@ -152,6 +152,12 @@ ADMIN = {
     "GET /api/admin/analytics/people/{user_id}",
 }
 
+# One external read-only client with its own token (#695); tests/test_reader_api.py.
+READER = {
+    "GET /api/reader/games",
+    "GET /api/reader/articles",
+}
+
 # Admin gate PLUS an internal environment gate (deliberate double gate).
 ADMIN_ENV = {
     "POST /api/dev/reset-rss-data",
@@ -160,7 +166,7 @@ ADMIN_ENV = {
 
 INVENTORY = {}
 for _keys, _cls in ((PUBLIC, "public"), (AUTH_SURFACE, "auth"), (ME, "me"), (ME_ACCOUNT, "me_account"),
-                    (SESSION, "session"), (ADMIN, "admin"), (ADMIN_ENV, "admin+env")):
+                    (SESSION, "session"), (ADMIN, "admin"), (ADMIN_ENV, "admin+env"), (READER, "reader")):
     for _k in _keys:
         INVENTORY[_k] = _cls
 
@@ -183,6 +189,7 @@ _SECURITY_CALLS = (
     security_deps.require_session,
     security_deps.require_user,
     security_deps.require_account,
+    security_deps.require_reader,
 )
 
 
@@ -277,6 +284,7 @@ _EXPECTED_DEP = {
     "session": {"require_session"},
     "admin": {"require_admin"},
     "admin+env": {"require_admin"},
+    "reader": {"require_reader"},
 }
 
 

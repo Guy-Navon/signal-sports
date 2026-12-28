@@ -41,6 +41,7 @@ from app.api import (
     routes_profiles,
     routes_articles,
     routes_feed,
+    routes_reader,
     routes_results,
     routes_feedback,
     routes_learning,
@@ -93,6 +94,8 @@ def router_includes() -> list[RouterInclude]:
         RouterInclude(routes_articles.router, "/api", ("articles",)),
         RouterInclude(routes_feed.router, "/api", ("feed",)),
         RouterInclude(routes_results.router, "/api", ("results",)),
+        # One external read-only client with its own token, off by default (#695).
+        RouterInclude(routes_reader.router, "/api", ("reader",)),
         RouterInclude(routes_feedback.router, "/api", ("feedback",)),
         RouterInclude(routes_learning.router, "/api", ("learning",)),
         RouterInclude(routes_calibration.router, "/api", ("calibration",)),

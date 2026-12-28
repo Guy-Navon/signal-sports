@@ -1,5 +1,9 @@
+import hashlib
+import hmac
 import logging
 import os
+import threading
+from collections.abc import Iterator
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -7,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.database import get_session
 from app.db.orm_models import UserRow
-from app.services.auth_service import get_session_user
+from app.services.auth_service import FixedWindowLimiter, get_session_user
 
 logger = logging.getLogger(__name__)
 
@@ -171,3 +175,50 @@ def require_session(
             detail="Not authenticated",
         )
     return current_user
+
+
+READER_RATE_LIMIT_PER_MINUTE = 60
+_reader_limiter = FixedWindowLimiter(READER_RATE_LIMIT_PER_MINUTE, 60)
+_reader_slot = threading.Lock()
+
+
+def require_reader(request: Request) -> Iterator[None]:
+    """The one external read-only client (#695, docs/READER_API.md).
+
+    Its credential is a bearer token of its own, stored here only as a SHA-256
+    in READER_TOKEN_SHA256. Unset means the routes do not exist (404). A user
+    session, the admin included, does not open them, the token opens nothing
+    else, and ALLOW_INSECURE_AUTH_BYPASS does not apply.
+
+    One request at a time: each may read a whole window of articles, and many
+    together would hold up the single worker for the app's own users.
+    """
+    expected = os.environ.get("READER_TOKEN_SHA256", "").strip().lower()
+    if len(expected) != 64:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    given = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+    if scheme.lower() != "bearer" or not hmac.compare_digest(given, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    # Counted after the check, so wrong tokens cannot use up the client's share.
+    if not _reader_limiter.check("reader"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests",
+            headers={"Retry-After": "60"},
+        )
+    # Refused and not queued: a waiting request would hold a thread that users need.
+    if not _reader_slot.acquire(blocking=False):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Another request is still running",
+            headers={"Retry-After": "2"},
+        )
+    try:
+        yield
+    finally:
+        _reader_slot.release()

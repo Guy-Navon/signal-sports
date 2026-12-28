@@ -43,6 +43,8 @@ os.environ["RESULTS_PROVIDER"] = "fake"
 os.environ["RESULTS_PROVIDER_ROUTES"] = ""
 os.environ["RESULTS_PROVIDER_DISABLED"] = ""
 os.environ["RESULTS_SYNC_ENABLED"] = "false"
+# Reader API (#695) off unless a test enables it.
+os.environ["READER_TOKEN_SHA256"] = ""
 # Per-game detail (#517) off unless a test enables it.
 os.environ["RESULTS_DETAIL_ENABLED"] = "false"
 # CRITICAL SECRET ISOLATION: pin the Telegram secrets EMPTY. Pinning only the

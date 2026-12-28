@@ -48,6 +48,9 @@ TAILNET_ONLY = {
     "GET /api/articles",
     "GET /api/articles/{article_id}",
     "GET /api/feed-engine",
+    # The owner's other application reads these privately (#695).
+    "GET /api/reader/games",
+    "GET /api/reader/articles",
 }
 
 

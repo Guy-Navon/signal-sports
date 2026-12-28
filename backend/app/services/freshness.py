@@ -108,4 +108,9 @@ def published_at_query_floor(now: Optional[datetime] = None) -> Optional[str]:
     """
     if not freshness_enabled():
         return None
-    return (freshness_cutoff(now) - timedelta(days=1)).date().isoformat()
+    return query_floor(freshness_cutoff(now))
+
+
+def query_floor(cutoff: datetime) -> str:
+    """The same safe bound for any exact cutoff the caller applies afterwards."""
+    return (cutoff - timedelta(days=1)).date().isoformat()

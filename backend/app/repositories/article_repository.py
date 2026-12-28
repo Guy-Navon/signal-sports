@@ -97,7 +97,7 @@ def get_rss_articles(session: Session, *, published_at_floor: Optional[str] = No
 
     ``published_at_floor``, when given, keeps rows whose stored ``published_at``
     text sorts at or above it. It is a text comparison, not a time one: see
-    ``freshness.published_at_query_floor``, the only intended source of a floor.
+    ``freshness.query_floor``, the only intended source of a floor.
     """
     query = session.query(ArticleRow).filter(ArticleRow.id.startswith("rss_", autoescape=True))
     if published_at_floor is not None:

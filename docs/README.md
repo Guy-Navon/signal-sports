@@ -45,6 +45,7 @@ When a doc disagrees with the code, the code wins and the doc gets fixed (skill
 | [SCHEDULER.md](SCHEDULER.md) | Worker, cycle lease, scheduling |
 | [NOTIFICATIONS.md](NOTIFICATIONS.md) | Telegram push pilot (currently off) |
 | [RESULTS.md](RESULTS.md) | Personalized results, providers, per-game detail, provider health |
+| [READER_API.md](READER_API.md) | The read-only API for one external client (off by default) |
 | [USER_PLATFORM.md](USER_PLATFORM.md) | Accounts, sessions, auth, authorization, security model |
 
 ### Frontend

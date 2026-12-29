@@ -51,7 +51,7 @@ instead of a long research transcript. Decide which phase applies:
 7. Fresh critical review (skill `signal-delivery` §6): a cold reviewer agent posts its review
    on the PR; fix real findings; re-review rounds only for long features
    (§6 sizing, §6.3–§6.4: the implementer cannot overrule a `CHANGES NEEDED`). When the §7
-   review condition holds and CI is green on the head SHA, merge (skill `signal-pr-merge`). `main` has no branch protection, so never use `--auto`:
+   review condition holds and CI is green on the head SHA, merge (skill `signal-pr-merge`). `main` requires `backend` and `frontend`, but not the image checks, so never use `--auto`:
    ```powershell
    gh pr checks <n> --watch
    gh pr merge <n> --squash --delete-branch --match-head-commit <reviewed-sha>

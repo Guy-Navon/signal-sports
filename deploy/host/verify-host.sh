@@ -68,7 +68,7 @@ done
 # A timer that runs without being enabled stops at the next reboot, and nobody is told.
 for t in signal-backup.timer signal-devsnap.timer; do
   if systemctl is-active --quiet "$t"; then
-    check "$t runs and is enabled, so it survives a reboot" systemctl is-enabled --quiet "$t"
+    check "$t runs and is enabled, so it survives a reboot" bash -c "[ \"\$(systemctl is-enabled $t)\" = enabled ]"
   fi
 done
 

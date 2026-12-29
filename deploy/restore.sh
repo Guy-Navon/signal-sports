@@ -92,20 +92,23 @@ stop_writers() {
   fi
 }
 
+# Not "enabled-runtime", which also ends at the next reboot.
+timer_enabled() { [ "$(systemctl is-enabled "$1" 2> /dev/null)" = enabled ]; }
+
 # Start again only what the owner enabled. Starting both, as this once did, ran the dev snapshot
 # that nobody configured, and hid that the backup timer would not survive a reboot.
 resume_timers() {
   local timer
   for timer in signal-backup.timer signal-devsnap.timer; do
-    if systemctl is-enabled --quiet "$timer" 2> /dev/null; then
+    if timer_enabled "$timer"; then
       systemctl start "$timer" || die "$timer is enabled but did not start"
       log "$timer resumed"
     else
       log "$timer is not enabled, so it stays off"
     fi
   done
-  systemctl is-enabled --quiet signal-backup.timer 2> /dev/null \
-    || log "WARNING: no nightly off-host backup is scheduled (systemctl enable --now signal-backup.timer)"
+  timer_enabled signal-backup.timer \
+    || log "WARNING: no nightly off-host backup is scheduled (docs/DEPLOYMENT.md, section 7)"
 }
 
 start_side_effects_off() {

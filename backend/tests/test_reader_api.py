@@ -23,8 +23,9 @@ EUROLEAGUE = "comp:euroleague"
 def _reader(client, monkeypatch):
     monkeypatch.setenv("READER_TOKEN_SHA256", hashlib.sha256(TOKEN.encode()).hexdigest())
     security_deps._reader_limiter.reset()
-    with SessionLocal() as session:  # other tests leave health rows behind
+    with SessionLocal() as session:  # other tests leave health rows and ingested articles behind
         session.query(ResultsProviderHealthRow).delete()
+        session.query(ArticleRow).filter(ArticleRow.id.like("rss_%")).delete()
         session.commit()
     yield
     with SessionLocal() as session:

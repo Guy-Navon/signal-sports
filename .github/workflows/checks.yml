@@ -15,6 +15,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # a hung job would otherwise hold its runner for six hours
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -36,10 +37,11 @@ jobs:
           cp requirements.lock "$RUNNER_TEMP/check.lock"
           uv pip compile requirements.txt --universal --python-version 3.13             --generate-hashes --no-header --no-annotate -q -o "$RUNNER_TEMP/check.lock"
           diff <(grep -v '^#' requirements.lock) <(grep -v '^#' "$RUNNER_TEMP/check.lock")             || { echo "::error::requirements.lock is stale; regenerate it (see its header)"; exit 1; }
-      - run: python -m pytest tests -q
-        working-directory: backend
+      # The whole suite, in parallel groups of files with a database each.
+      - run: python scripts/test_backend.py
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend

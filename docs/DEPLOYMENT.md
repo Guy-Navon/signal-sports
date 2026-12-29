@@ -296,6 +296,10 @@ uploaded with **its own** write-only credential to its own target. The plaintext
 not kept on the host. Dev never holds a key that decrypts a full backup; the CI rehearsal checks
 both directions (the dev key can't open a backup, the backup key can't open a dev snapshot).
 
+The timer is for hosts that feed a dev machine or a codespace. Without a dev key leave it off
+(`systemctl disable --now signal-devsnap.timer`): it is not a backup, and nothing depends on it.
+If it runs without `DEVSNAP_RECIPIENTS_FILE` it fails, on purpose.
+
 `restore.sh apply` refuses a file that looks sanitized (all emails rewritten, no hashes): a dev
 snapshot must never become production.
 
@@ -311,7 +315,7 @@ deploy/restore.sh rehearse restored.db              # second API on 127.0.0.1:18
 deploy/restore.sh rehearse --stop
 deploy/restore.sh apply    restored.db --confirm    # the real swap
 deploy/restore.sh outbox                            # notification outbox by status
-deploy/restore.sh resume                            # normal settings, timers back on
+deploy/restore.sh resume                            # normal settings, and the timers that are enabled
 deploy/restore.sh undo     <data>/pre-restore-<UTC> --confirm
 ```
 
@@ -321,7 +325,9 @@ mounts the data dir or `fuser` sees the files open) → moves `signal_sports.db`
 **together** into `pre-restore-<UTC>/` (never deletes them) → installs the candidate (uid 10001,
 0600) with no stale `-wal`/`-shm`, re-verifies it in place → starts the API, then the worker,
 **with Telegram forced off**, because the restored outbox and watermarks date from the backup.
-Watch one cycle, check `outbox`, then `resume`. Record the loss window (everything written after
+Watch one cycle, check `outbox`, then `resume`. It starts only the timers that are **enabled**, and
+warns when the nightly backup is not one of them. (It used to start both, so a host could run a dev
+snapshot that nobody configured, and a backup timer that the next reboot would have dropped.) Record the loss window (everything written after
 the backup) and re-apply what can be re-applied. `undo` moves the failed set to
 `failed-restore-<UTC>/` and puts the previous set back, again with Telegram off.
 

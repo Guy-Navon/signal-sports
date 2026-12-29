@@ -45,7 +45,7 @@ Load only the skills a task needs; most are long. For a small fix: the area skil
 files and tests) → `test-driven-development` → `signal-pr-finish` → `signal-pr-open`. Imported
 skills (`*-patterns`, `fastapi-templates`, `llm-evaluation`, `vercel-react-best-practices`) are
 references — open them only when the diff touches their area. File locations and repo traps
-(vitest drive letter, no branch protection, files too large to read whole) are in the
+(vitest drive letter, which checks `main` requires, files too large to read whole) are in the
 "Gotchas" and "Where to look first" sections of [CLAUDE.md](../../CLAUDE.md).
 
 Built-in commands such as `/code-review` and `/security-review` run only when invoked. Treat their

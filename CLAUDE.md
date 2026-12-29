@@ -160,8 +160,9 @@ Use `-q`, not `-v`: the full suite prints thousands of lines under `-v`.
 - **Vitest + lowercase drive letter.** Started from `c:\...` (VS Code terminals), vitest fails
   *every* file with "failed to find the runner". `cd C:\Users\HOME\Documents\signal-sports\frontend`
   (capital `C:`) first. `scripts\check.ps1` already normalizes this.
-- **`main` needs a pull request, but no check is required.** `gh pr merge --auto` merges
-  *immediately*, before CI. Wait for checks yourself: `gh pr checks <n> --watch`, then
+- **`main` needs a pull request with green `backend` and `frontend` checks.** GitHub refuses the merge
+  otherwise. `images.yml` is not required (it is path-filtered), so look at it yourself when it runs:
+  `gh pr checks <n> --watch`, then
   `gh pr merge <n> --squash --delete-branch --match-head-commit <sha>`. History is squash-merged.
 - **Large files: never read whole.** `Grep` for the symbol, then `Read` with `offset`/`limit`:
   `classification/event_evidence.py` (~1k),

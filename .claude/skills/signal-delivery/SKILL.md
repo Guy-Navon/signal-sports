@@ -124,7 +124,8 @@ what it checked.
 
 ## 7. Merge only on green CI for the reviewed SHA
 
-`main` has no branch protection, and `gh pr merge --auto` merges **immediately**. Never use it.
+`main` requires `backend` and `frontend`. The image checks and the review are not enforced, so
+`gh pr merge --auto` could merge before them. Never use it.
 
 ```bash
 gh pr checks <n> --watch                       # all checks finished and passing (~4 min)

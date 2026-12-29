@@ -151,8 +151,8 @@ Record the reviewed head SHA and target SHA. Inspect current checks, for example
     gh pr checks <number>            # snapshot
     gh pr checks <number> --watch    # block until every check finishes (CI ~4 min)
 
-`main` has **no branch protection**: nothing stops a merge while checks are pending or red,
-and `gh pr merge --auto` merges immediately instead of waiting. Never use `--auto`; watch the
+`main` requires `backend` and `frontend` only: nothing stops a merge while the image checks are
+pending or red, and `gh pr merge --auto` does not wait for them. Never use `--auto`; watch the
 checks to completion yourself, then merge. Watch with `--watch` rather than polling in a loop.
 
 Ensure evidence belongs to that head or its corresponding test-merge revision.

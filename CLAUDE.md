@@ -113,7 +113,7 @@ frontend/src/
   lab/                        dev-only design lab (vite.lab.config.js)
   engine/, data/              legacy JS relevance engine + mocks — local mode only, not product logic
 deploy/                       Compose stack, backup/restore, rehearsal scripts, systemd units
-scripts/                      check.ps1 (local CI), worker.ps1, preview.ps1, demo-publish.ps1, dev.sh
+scripts/                      check.ps1 (local CI), test_backend.py (parallel suite), worker.ps1, preview.ps1, demo-publish.ps1, dev.sh
 docs/                         contracts (index: docs/README.md); docs/qa = rating evidence (never move/delete); docs/archive = history
 .claude/skills/               project skills — prefer them for matching tasks
 ```
@@ -126,7 +126,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install --require-hashes -r requirements.lock
 .venv\Scripts\python -m uvicorn app.main:app --reload     # API :8000, /docs, GET /health
 .venv\Scripts\python -m app.worker                        # scheduler (SCHEDULER_ENABLED=true to poll)
-.venv\Scripts\python -m pytest tests -q                   # full suite
+.venv\Scripts\python ..\scripts\test_backend.py           # full suite, in parallel groups
 ```
 Frontend (run from `frontend/`):
 ```powershell
@@ -152,6 +152,7 @@ Targeted runs (cheaper than the full suite while iterating; full suite before a 
 .venv\Scripts\python -m pytest tests -q -k "facts and not llm"       # by keyword
 npx vitest run src/api/client.test.js                                # one file (frontend/)
 ```
+`scripts\check.ps1 -Changed` runs only the half that your changes since `origin/main` can break.
 Use `-q`, not `-v`: the full suite prints thousands of lines under `-v`.
 
 ## Gotchas (each one has cost a session before)
@@ -159,8 +160,8 @@ Use `-q`, not `-v`: the full suite prints thousands of lines under `-v`.
 - **Vitest + lowercase drive letter.** Started from `c:\...` (VS Code terminals), vitest fails
   *every* file with "failed to find the runner". `cd C:\Users\HOME\Documents\signal-sports\frontend`
   (capital `C:`) first. `scripts\check.ps1` already normalizes this.
-- **No branch protection on `main`.** `gh pr merge --auto` merges *immediately*, before CI.
-  Wait for checks yourself: `gh pr checks <n> --watch` (CI takes ~4 min), then
+- **`main` needs a pull request, but no check is required.** `gh pr merge --auto` merges
+  *immediately*, before CI. Wait for checks yourself: `gh pr checks <n> --watch`, then
   `gh pr merge <n> --squash --delete-branch --match-head-commit <sha>`. History is squash-merged.
 - **Large files: never read whole.** `Grep` for the symbol, then `Read` with `offset`/`limit`:
   `classification/event_evidence.py` (~1k),

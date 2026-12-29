@@ -15,7 +15,8 @@ document (see `signal-handoff`) and not a commit/push action.
    `signal-pr-open` §5 (passes A–D and the final-diff questions) has not already been run on this
    exact diff, run it now; otherwise reuse it rather than repeating the review.
 3. **Backend tests if `backend/` changed**:
-   `cd backend && .venv\Scripts\python.exe -m pytest tests -q` (hermetic; no Ollama/API key).
+   `cd backend && .venv\Scripts\python.exe ..\scripts\test_backend.py` (the whole suite in parallel
+   groups of files, as in CI; hermetic; no Ollama/API key). It prints the total count.
    Use `-q`; `-v` floods the context. Iterate with one file or `-k` first, full suite last.
    Do NOT trust hard-coded suite counts in docs — they drift. The gates are: zero failures, and
    the collected count did not *decrease* versus the base branch (a decrease means tests were

@@ -6,8 +6,8 @@
 #   scripts/dev.sh api             API on 127.0.0.1:8000 (--reload), dev DB
 #   scripts/dev.sh web             Vite on 127.0.0.1:5173, proxying /api to 8000
 #   scripts/dev.sh test [args]     backend suite (hermetic: temp DB, no network)
-#   scripts/dev.sh test-web        frontend lint, typecheck, tests, build
-#   scripts/dev.sh check           everything CI's checks.yml runs
+#   scripts/dev.sh test-web        frontend lint, typecheck, tests, build, demo build and guard
+#   scripts/dev.sh check           everything CI's checks.yml runs, except the lock check
 #   scripts/dev.sh gate <snapshot.db>
 #                                  N05 gate against a SANITIZED snapshot copy
 #   scripts/dev.sh env             print the effective dev settings
@@ -64,6 +64,7 @@ case "$cmd" in
   test)
     need_venv
     cd "$BACKEND"
+    if [ $# -eq 0 ]; then exec "$PY" "$ROOT/scripts/test_backend.py"; fi
     exec "$PY" -m pytest tests -q "$@"
     ;;
   test-web)
@@ -72,6 +73,8 @@ case "$cmd" in
     npm run typecheck
     npm run test -- --maxWorkers=2
     npm run build
+    npm run build:demo
+    npm run check:demo-bundle
     ;;
   check)
     "$0" test

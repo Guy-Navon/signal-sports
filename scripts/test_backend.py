@@ -1,6 +1,6 @@
 """Run the backend suite in parallel groups of files. Standard library only.
 
-    backend/.venv/bin/python scripts/test_backend.py [--groups N] [pytest arguments]
+    backend/.venv/bin/python scripts/test_backend.py [--jobs N] [pytest arguments]
 
 Every group is its own pytest process. conftest.py gives each process its own temporary database, so
 groups cannot see each other. Every test file under tests/ is in exactly one group, and a group that
@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
+# The same groups on every computer. More than run at once, so that nobody waits for one long group.
+GROUPS = 12
 
 
 def split(files: list[str], groups: int) -> list[list[str]]:
@@ -56,13 +58,13 @@ def run(group: list[str], extra: list[str]) -> tuple[int, str, float]:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--groups", type=int, default=min(4, os.cpu_count() or 1))
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     options, extra = parser.parse_known_args()
     tests = BACKEND / "tests"
     files = {p.relative_to(BACKEND).as_posix()  # pytest's own two patterns
              for pattern in ("test_*.py", "*_test.py") for p in tests.rglob(pattern)}
-    groups = split(sorted(files), max(1, options.groups))
-    with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+    groups = split(sorted(files), GROUPS)
+    with ThreadPoolExecutor(max_workers=max(1, options.jobs)) as pool:
         results = list(pool.map(lambda group: run(group, extra), groups))
     failed = not results
     totals = dict.fromkeys(("passed", "failed", "skipped", "xfailed", "errors?"), 0)

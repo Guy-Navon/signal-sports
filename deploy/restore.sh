@@ -92,6 +92,22 @@ stop_writers() {
   fi
 }
 
+# Start again only what the owner enabled. Starting both, as this once did, ran the dev snapshot
+# that nobody configured, and hid that the backup timer would not survive a reboot.
+resume_timers() {
+  local timer
+  for timer in signal-backup.timer signal-devsnap.timer; do
+    if systemctl is-enabled --quiet "$timer" 2> /dev/null; then
+      systemctl start "$timer" || die "$timer is enabled but did not start"
+      log "$timer resumed"
+    else
+      log "$timer is not enabled, so it stays off"
+    fi
+  done
+  systemctl is-enabled --quiet signal-backup.timer 2> /dev/null \
+    || log "WARNING: no nightly off-host backup is scheduled (systemctl enable --now signal-backup.timer)"
+}
+
 start_side_effects_off() {
   local override
   override=$(mktemp --suffix=.yaml)
@@ -192,8 +208,8 @@ case "$cmd" in
 
   resume)
     compose up -d --wait --wait-timeout 180
-    systemctl start signal-backup.timer signal-devsnap.timer 2> /dev/null || true
-    log "normal settings restored (Telegram as configured); timers resumed"
+    resume_timers
+    log "normal settings restored (Telegram as configured)"
     ;;
 
   undo)

@@ -65,6 +65,12 @@ done
 for u in signal-backup.service signal-backup.timer signal-devsnap.service signal-devsnap.timer; do
   check "unit $u installed" test -f "/etc/systemd/system/$u"
 done
+# A timer that runs without being enabled stops at the next reboot, and nobody is told.
+for t in signal-backup.timer signal-devsnap.timer; do
+  if systemctl is-active --quiet "$t"; then
+    check "$t runs and is enabled, so it survives a reboot" systemctl is-enabled --quiet "$t"
+  fi
+done
 
 if [ "$EXPECT_FIREWALL" -eq 1 ]; then
   check "ufw active, default deny incoming" bash -c 'ufw status verbose | grep -q "Status: active" && ufw status verbose | grep -q "deny (incoming)"'

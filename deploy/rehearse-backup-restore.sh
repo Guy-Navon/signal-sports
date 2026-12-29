@@ -167,7 +167,10 @@ has "$(cat "$WORK/refuse.txt")" "SANITIZED dev snapshot" && pass "restore refuse
 # ── Undo the restore ─────────────────────────────────────────────────────────
 sudo -E bash ./restore.sh undo "$pre" --confirm > /dev/null 2>&1 || fail "undo"
 [ "$(sessions)" = "2" ] && pass "undo brought the post-backup state back" || fail "sessions after undo: $(sessions)"
-sudo -E bash ./restore.sh resume > /dev/null 2>&1 && curl -fsS "$BASE/health" > /dev/null && pass "resume" || fail "resume"
+sudo -E bash ./restore.sh resume > "$WORK/resume.txt" 2>&1 && curl -fsS "$BASE/health" > /dev/null && pass "resume" || fail "resume"
+has "$(cat "$WORK/resume.txt")" "signal-devsnap.timer is not enabled, so it stays off" \
+  && has "$(cat "$WORK/resume.txt")" "WARNING: no nightly off-host backup is scheduled" \
+  && pass "resume starts no timer that was not enabled, and says that no backup is scheduled" || fail "resume: $(cat "$WORK/resume.txt")"
 
 # ── Dev snapshot: sanitized, encrypted to the DEV key only ───────────────────
 sudo -E bash ./devsnap.sh > /dev/null && pass "devsnap.sh ran"
